@@ -1,5 +1,6 @@
 package io.github.veelvraat.silentlauncher
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.AlertDialog
@@ -14,7 +15,9 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.format.DateUtils
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
@@ -32,6 +35,13 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
     private val allow: View = activity.findViewById(R.id.allow_notifications)
     private val list: RecyclerView = activity.findViewById(R.id.notification_list)
     private val adapter = Adapter()
+
+    /** Tapped once; opens unless a second tap comes in time. */
+    private var tapped: Row? = null
+    private val openTapped = Runnable {
+        tapped?.let(::open)
+        tapped = null
+    }
 
     init {
         list.layoutManager = LinearLayoutManager(activity)
@@ -55,6 +65,22 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
         allow.visibility = if (allowed) View.GONE else View.VISIBLE
     }
 
+    /** One tap opens the notification, two dismiss it. */
+    private fun tap(row: Row) {
+        val isSecond = tapped?.entry?.key == row.entry.key
+        list.removeCallbacks(openTapped)
+        tapped = if (isSecond) null else row
+        if (isSecond) Notifications.dismiss(row.entry)
+        else list.postDelayed(openTapped, ViewConfiguration.getDoubleTapTimeout().toLong())
+    }
+
+    /** A click comes when the finger goes up, so a second tap that has begun gets time to finish. */
+    private fun waitForSecondTap(row: Row) {
+        if (tapped?.entry?.key != row.entry.key) return
+        list.removeCallbacks(openTapped)
+        list.postDelayed(openTapped, ViewConfiguration.getLongPressTimeout().toLong())
+    }
+
     private fun open(row: Row) {
         val intent = row.entry.open
         if (intent == null) {
@@ -67,7 +93,7 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
             activity.toast(R.string.launch_failed)
             return
         }
-        if (row.entry.autoCancel) Notifications.dismiss(row.entry.key)
+        if (row.entry.autoCancel) Notifications.dismiss(row.entry)
     }
 
     /** Since Android 14 the sender has to agree that the other app opens a screen. */
@@ -150,6 +176,7 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
                 LayoutInflater.from(parent.context).inflate(R.layout.item_notification, parent, false)
             ) {}
 
+        @SuppressLint("ClickableViewAccessibility") // Only watches touches; the click listener handles the taps.
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val row = rows[position]
             val view = holder.itemView
@@ -161,7 +188,11 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
             view.findViewById<TextView>(R.id.app).text = listOfNotNull(row.label, work, time).joinToString(" · ")
             view.findViewById<TextView>(R.id.title).showOrHide(row.entry.title)
             view.findViewById<TextView>(R.id.text).showOrHide(row.entry.text)
-            view.setOnClickListener { open(row) }
+            view.setOnClickListener { tap(row) }
+            view.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) waitForSecondTap(row)
+                false
+            }
             view.findViewById<View>(R.id.options).apply {
                 contentDescription = activity.getString(R.string.notification_options, row.label)
                 setOnClickListener { showOptions(row) }

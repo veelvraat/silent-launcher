@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
@@ -17,10 +18,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoMoreInteractions
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlertDialog
+import java.util.concurrent.TimeUnit
 
 class NotificationsTest : LauncherTest() {
     private val store = ConfigStore(context)
@@ -191,7 +196,48 @@ class NotificationsTest : LauncherTest() {
         assertEquals("open.it", shadowOf(context as android.app.Application).nextStartedActivity.action)
         assertTrue(launcherApps.started.isEmpty())
         row(1).performClick() // Has nothing to open, so the app starts.
+        idle()
         assertEquals("app.radio", launcherApps.started.single().first.packageName)
+    }
+
+    @Test fun doubleTapDismissesTheNotification() {
+        startWithIcons()
+        val service = mock(NotificationListener::class.java)
+        Notifications.connect(service, listOf(
+            entry(mapy, "a", 4, group = "g"), entry(mapy, "b", 3, group = "g"),
+            entry(mapy, "summary", 2, group = "g", summary = true), entry(radio, "c", 1),
+        ))
+        swipeRight()
+        val down = MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 100f, 30f, 0)
+        fun wait(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
+
+        // The second tap begins in time, but ends after the limit.
+        row(0).performClick()
+        wait(250)
+        row(0).dispatchTouchEvent(down)
+        wait(150)
+        row(0).performClick()
+        idle()
+        verify(service).cancelNotification("a")
+        verifyNoMoreInteractions(service)
+        Notifications.remove("a")
+        idle()
+        assertEquals(listOf("b", "c"), titles())
+
+        // The last one takes the summary of its group with it.
+        repeat(2) { row(0).performClick() }
+        idle()
+        verify(service).cancelNotification("b")
+        verify(service).cancelNotification("summary")
+        Notifications.remove("b")
+        Notifications.remove("summary")
+        idle()
+        assertTrue(launcherApps.started.isEmpty())
+
+        // Two slow taps are not a double tap.
+        repeat(2) { row(0).performClick(); idle() }
+        verifyNoMoreInteractions(service)
+        assertEquals(2, launcherApps.started.size)
     }
 
     @Test fun uninstalledAppLosesItsRule() {
