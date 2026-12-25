@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Silent Launcher</string>
-    <string name="change_launcher">Zmień launcher</string>
-    <string name="open_apps">Otwórz listę aplikacji</string>
-    <string name="search">Szukaj aplikacji</string>
-    <string name="tab_personal">Prywatne</string>
-    <string name="tab_work">Praca</string>
-    <string name="empty">Brak aplikacji</string>
-    <string name="launch_failed">Nie udało się uruchomić aplikacji</string>
+    <string name="app_name" translatable="false">Silent Launcher</string>
+    <string name="change_launcher">Change launcher</string>
+    <string name="open_apps">Open the app list</string>
+    <string name="search">Search apps</string>
+    <string name="tab_personal">Personal</string>
+    <string name="tab_work">Work</string>
+    <string name="empty">No apps</string>
+    <string name="launch_failed">Could not open the app</string>
 </resources>

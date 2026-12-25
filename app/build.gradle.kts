@@ -35,6 +35,8 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
+    // Lists the translations in the system settings, where the language can be set per app.
+    androidResources.generateLocaleConfig = true
     testOptions.unitTests.isIncludeAndroidResources = true
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
