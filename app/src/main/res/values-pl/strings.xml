@@ -13,6 +13,10 @@
     <string name="remove">Usuń</string>
     <string name="remove_page">Usuń ekran</string>
     <string name="remove_page_question">Usunąć ten ekran razem z ikonami i widżetami?</string>
+    <string name="widgets">Widżety</string>
+    <string name="no_widgets">Brak widżetów</string>
     <string name="no_room">Brak miejsca na tym ekranie</string>
     <string name="app_missing">Tej aplikacji nie ma na tym urządzeniu</string>
+    <string name="widget_missing">Dotknij, aby podłączyć widżet</string>
+    <string name="widget_unavailable">Ten widżet jest niedostępny</string>
 </resources>

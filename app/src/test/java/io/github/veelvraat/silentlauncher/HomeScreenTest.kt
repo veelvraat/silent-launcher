@@ -1,20 +1,58 @@
 package io.github.veelvraat.silentlauncher
 
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Bundle
 import android.os.Looper
+import android.os.UserHandle
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowAppWidgetHost
+import org.robolectric.shadows.ShadowAppWidgetManager
 import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
+/** Robolectric does not support binding for a profile. */
+@Implements(AppWidgetManager::class)
+class FakeWidgetManager : ShadowAppWidgetManager() {
+    var bindingAllowed = true
+
+    @Implementation
+    fun bindAppWidgetIdIfAllowed(id: Int, user: UserHandle, provider: ComponentName, options: Bundle?): Boolean {
+        if (bindingAllowed) addBoundWidget(id, getInstalledProvidersForProfile(user).first { it.provider == provider })
+        return bindingAllowed
+    }
+}
+
+/** Robolectric always hands out id 0, which a real system never does. */
+@Implements(AppWidgetHost::class)
+class FakeWidgetHost : ShadowAppWidgetHost() {
+    private val ids = mutableListOf<Int>()
+
+    @Implementation override fun allocateAppWidgetId() = ((ids.maxOrNull() ?: 0) + 1).also(ids::add)
+    @Implementation fun deleteAppWidgetId(id: Int) { ids.remove(id) }
+    @Implementation fun getAppWidgetIds() = ids.toIntArray()
+}
+
+@Config(shadows = [FakeLauncherApps::class, FakeWidgetManager::class, FakeWidgetHost::class])
 class HomeScreenTest : LauncherTest() {
     private val store = ConfigStore(context)
     private val config get() = store.load()
@@ -202,5 +240,93 @@ class HomeScreenTest : LauncherTest() {
         launcherApps.notifyPackageRemoved("app.mapy")
         idle()
         assertEquals(listOf(app("Mapy", 1, 0, WORK), app("Radio", 2, 0)), config.pages[0].items)
+    }
+
+    // Widgets
+
+    private val clock = ComponentName("app.clock", "app.clock.Widget")
+
+    private fun installClock(configure: ComponentName? = null) {
+        val info = AppWidgetProviderInfo().apply {
+            provider = clock
+            minWidth = 300
+            minHeight = 200
+            initialLayout = android.R.layout.simple_list_item_1
+            this.configure = configure
+        }
+        shadowOf(AppWidgetManager.getInstance(context)).addInstalledProvidersForProfile(personal, info)
+    }
+
+    private fun pickClock() {
+        openEditor()
+        activity.findViewById<View>(R.id.add_widget).performClick()
+        shadowOf(activity).receiveResult(
+            Intent(activity, WidgetPickerActivity::class.java), android.app.Activity.RESULT_OK,
+            Intent().putExtra("component", clock.flattenToShortString()).putExtra("profile", PERSONAL),
+        )
+        idle()
+    }
+
+    @Test fun widgetIsBoundPlacedMovedAndResized() {
+        installClock()
+        startWith(listOf(app("Mapy", 0, 0)))
+        pickClock()
+        var widget = config.widgets.single()
+        assertFalse(widget.overlaps(app("Mapy", 0, 0)))
+        val frame = activity.findViewById<View>(R.id.resize_frame)
+        assertEquals(View.VISIBLE, frame.visibility)
+
+        // Drag the bottom handle two cells down.
+        fun edge(w: WidgetItem): Pair<Float, Float> {
+            val origin = workspace.windowPosition()
+            val bounds = workspace.current().boundsOf(w)
+            return origin[0] + bounds.centerX() to origin[1] + bounds.bottom
+        }
+        activity.findViewById<View>(R.id.editor).let { if (editorVisible) (activity as MainActivity).onBackPressed() }
+        if (frame.visibility != View.VISIBLE) { val at = cell(widget.x, widget.y); pressLong(at); release(at) }
+        assertEquals(View.VISIBLE, frame.visibility)
+        val from = edge(widget)
+        val to = from.first to from.second + 2 * workspace.current().cellHeight
+        send(MotionEvent.ACTION_DOWN, from.first, from.second)
+        moveTo(to)
+        release(to)
+        screenshot("resize")
+        assertEquals(widget.h + 2, config.widgets.single().h)
+        widget = config.widgets.single()
+
+        // A touch elsewhere closes the frame; then the widget can be dragged.
+        val away = cell(0, 5)
+        send(MotionEvent.ACTION_DOWN, away.first, away.second)
+        release(away)
+        assertEquals(View.INVISIBLE, frame.visibility)
+        val grab = cell(widget.x, widget.y)
+        drag(grab, grab.first to grab.second + workspace.current().cellHeight)
+        assertEquals(widget.y + 1, config.widgets.single().y)
+        assertTrue(workspace.current().childFor(config.widgets.single()) is AppWidgetHostView)
+    }
+
+    @Test fun widgetWithoutPermissionAsksAndCancelLeavesNothing() {
+        installClock()
+        Shadow.extract<FakeWidgetManager>(AppWidgetManager.getInstance(context)).bindingAllowed = false
+        startWith(emptyList())
+        pickClock()
+        val request = shadowOf(activity).nextStartedActivityForResult.let {
+            if (it.intent.action == AppWidgetManager.ACTION_APPWIDGET_BIND) it else shadowOf(activity).nextStartedActivityForResult
+        }
+        assertEquals(AppWidgetManager.ACTION_APPWIDGET_BIND, request.intent.action)
+        shadowOf(activity).receiveResult(request.intent, android.app.Activity.RESULT_CANCELED, null)
+        assertTrue(config.widgets.isEmpty())
+    }
+
+    @Test fun unconnectedWidgetShowsPlaceholderAndConnectsOnTap() {
+        installClock()
+        startWith(listOf(WidgetItem(AppId(clock.flattenToShortString(), PERSONAL), 0, 1, 1, 2, 2)))
+        val placeholder = workspace.current().childAt(workspace.current().cellWidth * 1.5f, workspace.current().cellHeight * 1.5f)
+        assertEquals(activity.getString(R.string.widget_missing), (placeholder as TextView).text)
+        placeholder.performClick()
+        idle()
+        val widget = config.widgets.single()
+        assertTrue(widget.widgetId != 0)
+        assertEquals(listOf(1, 1, 2, 2), listOf(widget.x, widget.y, widget.w, widget.h))
     }
 }

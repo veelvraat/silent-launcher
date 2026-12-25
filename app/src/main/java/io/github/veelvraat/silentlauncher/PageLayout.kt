@@ -1,11 +1,15 @@
 package io.github.veelvraat.silentlauncher
 
 import android.annotation.SuppressLint
+import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -71,7 +75,7 @@ class PageLayout(context: Context) : ViewGroup(context) {
 
     /** Also used for a dragged icon, which is not on a page yet. */
     fun measureItem(view: View, width: Int, height: Int) {
-        view.findViewById<ImageView>(R.id.icon)?.let { icon ->
+        view.findViewById<ImageView>(R.id.icon)?.takeIf { view !is AppWidgetHostView }?.let { icon ->
             val label = view.findViewById<TextView>(R.id.label)
             val labelHeight = if (label.visibility == GONE) 0 else label.lineHeight + (6 * density).toInt()
             val size = minOf(iconPx, width - (8 * density).toInt(), height - labelHeight).coerceAtLeast(1)
@@ -91,6 +95,24 @@ class PageLayout(context: Context) : ViewGroup(context) {
             val left = bounds.left.toInt()
             val top = bounds.top.toInt()
             child.layout(left, top, left + child.measuredWidth, top + child.measuredHeight)
+            if (child is AppWidgetHostView) reportSize(child)
+        }
+    }
+
+    /** Tells the widget's app how much room there is, so that it can pick a matching layout. */
+    @Suppress("DEPRECATION")
+    private fun reportSize(view: AppWidgetHostView) {
+        val size = SizeF(view.width / density, view.height / density)
+        if (view.getTag(R.id.widget_size) == size) return
+        view.setTag(R.id.widget_size, size)
+        view.post {
+            if (Build.VERSION.SDK_INT >= 31) {
+                view.updateAppWidgetSize(Bundle(), listOf(size))
+            } else {
+                val w = size.width.toInt()
+                val h = size.height.toInt()
+                view.updateAppWidgetSize(null, w, h, w, h)
+            }
         }
     }
 

@@ -9,7 +9,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
-/** Overview of all pages: add with the + tiles, reorder by dragging, and remove. */
+/** Overview of all pages: add with the + tiles, reorder by dragging, remove, and add widgets. */
 class PageEditor(private val activity: Activity, private val home: HomeScreen) {
     private val root: View = activity.findViewById(R.id.editor)
     private val list: RecyclerView = activity.findViewById(R.id.pages)
@@ -24,6 +24,7 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
         list.layoutManager = LinearLayoutManager(activity, RecyclerView.HORIZONTAL, false)
         list.adapter = adapter
         ItemTouchHelper(DragPages()).attachToRecyclerView(list)
+        activity.findViewById<View>(R.id.add_widget).setOnClickListener { home.widgets.pick() }
         root.setOnClickListener { close() }
     }
 
