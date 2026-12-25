@@ -14,6 +14,7 @@
     <string name="remove">Usuń</string>
     <string name="remove_page">Usuń ekran</string>
     <string name="remove_page_question">Usunąć ten ekran razem z ikonami i widżetami?</string>
+    <string name="remove_page_everywhere_question">Usunąć ten ekran razem z ikonami i widżetami? Zniknie też z układów innych rozmiarów wyświetlacza, gdzie nie jest pusty.</string>
     <string name="widgets">Widżety</string>
     <string name="settings">Ustawienia</string>
     <string name="no_widgets">Brak widżetów</string>
@@ -24,6 +25,9 @@
     <string name="grid">Siatka ekranów</string>
     <string name="columns">Kolumny</string>
     <string name="rows">Wiersze</string>
+    <string name="layout_scope">Siatka, ikony i ich położenie są osobne dla każdego rozmiaru i orientacji wyświetlacza. Ten ma %1$d × %2$d.</string>
+    <string name="reset_layout">Ułóż od nowa na podstawie najbardziej podobnego</string>
+    <string name="reset_layout_question">Układ dla tego rozmiaru wyświetlacza zostanie zastąpiony kopią najbardziej podobnego.</string>
     <string name="lock_layout">Zablokuj układ</string>
     <string name="layout_locked">Układ jest zablokowany. Możesz go odblokować w ustawieniach.</string>
     <string name="icons">Ikony na ekranach</string>

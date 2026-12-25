@@ -61,7 +61,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
             store.save(config)
             render()
         }
-        widgets.deleteUnused(config)
+        widgets.deleteUnused()
         NotificationListener.reconnect(activity)
         Notifications.onChanged = ::showNotifications
         showNotifications()
@@ -92,6 +92,18 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         store.save(changed)
         render()
     }
+
+    /** Changes more than the layout of this screen. */
+    fun updateAll(change: (Layouts) -> Layouts) {
+        store.update(change)
+        val changed = store.load().normalized()
+        if (changed == config) return
+        config = changed
+        render()
+    }
+
+    /** The ids of widgets on all screens. */
+    fun usedWidgets() = (store.layouts().widgets + config.widgets).map { it.widgetId }
 
     fun showPage(index: Int, animate: Boolean = true) = workspace.showPage(index, animate)
 
@@ -195,14 +207,8 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
             setOnClickListener { widgets.reconnect(page, item) }
         }
 
-    fun removePackage(packageName: String, profile: String) = update { config ->
-        config.copy(pages = config.pages.map { page ->
-            Page(page.items.filterNot {
-                val id = when (it) { is AppItem -> it.app; is WidgetItem -> it.provider }
-                id.packageId == PackageId(packageName, profile)
-            })
-        }, notificationRules = config.notificationRules.filter { it.app != PackageId(packageName, profile) })
-    }
+    fun removePackage(packageName: String, profile: String) =
+        updateAll { it.withoutPackage(PackageId(packageName, profile)) }
 
     // Dragging
 
@@ -367,7 +373,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
                 !moved -> if (item is WidgetItem) startResize(item)
                 overRemove -> if (fromPage != null) {
                     update { it.withPage(fromPage, it.pages[fromPage].items - item) }
-                    if (item is WidgetItem) widgets.delete(item.widgetId)
+                    if (item is WidgetItem) widgets.deleteUnused()
                 }
                 place != null -> drop(place)
                 fromPage == null -> activity.toast(R.string.no_room)
@@ -416,14 +422,14 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
 
     fun addPage(atStart: Boolean) {
         val current = workspace.currentPage
-        update { it.copy(pages = if (atStart) listOf(Page()) + it.pages else it.pages + Page()) }
+        updateAll { it.withPages(store.screen) { pages -> if (atStart) listOf(Page()) + pages else pages + Page() } }
         // Keep showing the same page as before.
         if (atStart) showPage(current + 1, animate = false)
     }
 
     fun reorderPages(order: List<Int>) {
         val current = workspace.currentPage
-        update { config -> config.copy(pages = order.map(config.pages::get)) }
+        updateAll { it.withPages(store.screen) { pages -> order.map(pages::get) } }
         showPage(order.indexOf(current), animate = false)
     }
 
@@ -431,14 +437,16 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         if (config.pages.size < 2) return
         fun remove() {
             val current = workspace.currentPage
-            update { it.copy(pages = it.pages.filterIndexed { i, _ -> i != index }) }
-            widgets.deleteUnused(config)
+            updateAll { it.withPages(store.screen) { pages -> pages.filterIndexed { i, _ -> i != index } } }
+            widgets.deleteUnused()
             if (index < current) showPage(current - 1, animate = false)
             onRemoved()
         }
-        if (config.pages[index].items.isEmpty()) return remove()
+        val layouts = store.layouts()
+        if (config.pages[index].items.isEmpty() && layouts.isPageEmpty(index)) return remove()
+        val elsewhere = layouts.without(store.screen)
         AlertDialog.Builder(activity)
-            .setMessage(R.string.remove_page_question)
+            .setMessage(if (elsewhere.isPageEmpty(index)) R.string.remove_page_question else R.string.remove_page_everywhere_question)
             .setPositiveButton(R.string.remove) { _, _ -> remove() }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

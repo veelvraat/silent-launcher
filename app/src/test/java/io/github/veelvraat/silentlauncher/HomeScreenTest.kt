@@ -20,9 +20,11 @@ import androidx.recyclerview.widget.RecyclerView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
@@ -410,7 +412,7 @@ class HomeScreenTest : LauncherTest() {
         controller.pause().stop()
         val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         settings.findViewById<SeekBar>(R.id.columns).progress = 0
-        settings.findViewById<SeekBar>(R.id.rows).progress = 6
+        settings.findViewById<SeekBar>(R.id.rows).progress = 8
         settings.findViewById<SeekBar>(R.id.icon_size).progress = 20
         settings.findViewById<Switch>(R.id.show_labels).isChecked = false
         controller.restart().start().resume()
@@ -437,7 +439,7 @@ class HomeScreenTest : LauncherTest() {
         val out = ByteArrayOutputStream()
         resolver.registerOutputStream(uri, out)
         result(R.id.export_settings)
-        assertEquals(before, LauncherConfig.fromJson(out.toString("UTF-8")))
+        assertEquals(before, Layouts.fromJson(out.toString("UTF-8")).forScreen(store.screen))
 
         store.save(LauncherConfig())
         resolver.registerInputStream(uri, ByteArrayInputStream("not json".toByteArray()))
@@ -451,5 +453,110 @@ class HomeScreenTest : LauncherTest() {
         ShadowAlertDialog.getLatestAlertDialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
         idle()
         assertEquals(before, config)
+    }
+
+    // Screens
+
+    private fun unfold() = resize("+w900dp-h820dp-land")
+    private fun fold() = resize("+w411dp-h891dp-port")
+    private fun resize(qualifiers: String) {
+        RuntimeEnvironment.setQualifiers(qualifiers)
+        controller.configurationChange()
+        controller.visible() // Robolectric does not show a recreated activity by itself.
+        idle()
+    }
+
+    private fun onScreen() = workspace.current().let { page -> (0 until page.childCount).map { (page.getChildAt(it).layoutParams as PageLayout.Cells).item } }
+
+    @Test fun unfoldedScreenHasItsOwnLayout() {
+        startWith(listOf(app("Mapy", 0, 0), app("Radio", 3, 5)), emptyList())
+        val first = activity
+        workspace.showPage(1, animate = false)
+        unfold()
+        assertNotSame(first, activity)
+        assertEquals("the same page stays open", 1, workspace.currentPage)
+        workspace.showPage(0, animate = false)
+        idle()
+        assertEquals(listOf(app("Mapy", 0, 0), app("Radio", 8, 5)), onScreen())
+        screenshot("unfolded")
+        assertEquals("nothing is saved until something changes", 1, store.layouts().saved.size)
+
+        drag(cell(0, 0), cell(5, 2))
+        assertTrue(app("Mapy", 5, 2) in onScreen())
+        assertEquals(2, store.layouts().saved.size)
+        fold()
+        assertEquals(listOf(app("Mapy", 0, 0), app("Radio", 3, 5)), onScreen())
+        launcherApps.notifyPackageRemoved("app.radio")
+        idle()
+        unfold()
+        assertEquals(listOf(app("Mapy", 5, 2)), onScreen())
+    }
+
+    /** The system may keep the activity and only report the new size. */
+    @Test fun newSizeRecreatesTheActivityButASplitScreenDoesNot() {
+        startWith(listOf(app("Mapy", 0, 0)))
+        val first = activity
+        first.onConfigurationChanged(android.content.res.Configuration(first.resources.configuration).apply { screenHeightDp = 400 })
+        idle()
+        assertFalse(first.isDestroyed)
+        RuntimeEnvironment.setQualifiers("+w900dp-h820dp-land")
+        first.onConfigurationChanged(first.resources.configuration)
+        idle()
+        assertTrue(first.isDestroyed)
+    }
+
+    @Test fun iconsShowRightAfterUnfolding() {
+        startWith(listOf(app("Mapy", 0, 0)))
+        RuntimeEnvironment.setQualifiers("+w900dp-h820dp-land")
+        controller.configurationChange()
+        assertNotNull(activity.appList)
+        assertNotNull(workspace.page(0).getChildAt(0).findViewById<android.widget.ImageView>(R.id.icon).drawable)
+    }
+
+    @Test fun widgetRemovedOnOneScreenStaysOnTheOther() {
+        installClock()
+        startWith(emptyList())
+        pickClock()
+        val id = config.widgets.single().widgetId
+        unfold()
+        val widget = onScreen().single() as WidgetItem
+        assertEquals(id, widget.widgetId)
+        drag(cell(widget.x, widget.y), 300f to workspace.windowPosition()[1] + 10f)
+        assertTrue(onScreen().isEmpty())
+        fold()
+        assertEquals(id, (onScreen().single() as WidgetItem).widgetId)
+        assertTrue(workspace.current().getChildAt(0) is AppWidgetHostView)
+        val at = cell(onScreen().single().x, onScreen().single().y)
+        drag(at, 300f to workspace.windowPosition()[1] + 10f)
+        assertEquals(0, AppWidgetHost(context, 1).appWidgetIds.size)
+    }
+
+    @Test fun removingAPageAsksWhenItIsUsedOnAnotherScreen() {
+        startWith(listOf(app("Mapy", 0, 0)), emptyList())
+        store.update { it.with(Screen(1800, 1640, 2f), LauncherConfig(9, 6, pages = listOf(Page(), Page(listOf(app("Radio", 0, 0)))))) }
+        workspace.showPage(1, animate = false)
+        openEditor()
+        pages.scrollToPosition(2)
+        idle()
+        pages.findViewHolderForAdapterPosition(2)!!.itemView.findViewById<View>(R.id.remove_page).performClick()
+        idle()
+        assertEquals(2, config.pages.size)
+        ShadowAlertDialog.getLatestAlertDialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        idle()
+        assertEquals(listOf(1, 1), store.layouts().saved.map { it.config.pages.size })
+    }
+
+    @Test fun settingsStartOverFromTheSimilarScreen() {
+        startWith(listOf(app("Mapy", 0, 0)))
+        controller.pause().stop()
+        store.update { it.with(Screen(1800, 1640, 2f), LauncherConfig(9, 7, pages = listOf(Page()))) }
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val reset = settings.findViewById<View>(R.id.reset_layout)
+        assertEquals(View.VISIBLE, reset.visibility)
+        reset.performClick()
+        ShadowAlertDialog.getLatestAlertDialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        idle()
+        assertEquals(View.GONE, reset.visibility)
+        assertTrue(config.pages.single().items.isEmpty())
     }
 }

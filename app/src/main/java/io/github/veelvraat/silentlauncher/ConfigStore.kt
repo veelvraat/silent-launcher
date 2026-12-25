@@ -8,23 +8,44 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 
-/** Settings and home screens, in one small JSON file with the same format as an export. */
+/**
+ * Settings and home screens, in one small JSON file with the same format as an export.
+ * [load] and [save] are about the screen on which the store was created.
+ */
 class ConfigStore(context: Context) {
+    val screen = context.currentScreen()
     private val file = AtomicFile(File(context.filesDir, "launcher.json"))
 
-    fun load(): LauncherConfig = try {
-        LauncherConfig.fromJson(file.readFully().decodeToString())
-    } catch (_: FileNotFoundException) {
-        LauncherConfig()
-    } catch (e: JSONException) {
-        Log.e("SilentLauncher", "Unreadable settings, starting over", e)
-        LauncherConfig()
+    fun load() = layouts().forScreen(screen)
+    fun save(config: LauncherConfig) = update { it.with(screen, config) }
+
+    fun layouts(): Layouts {
+        val stored = read()
+        val claimed = stored.claimed(screen)
+        // At once, or the next screen would get the layout too.
+        if (claimed != stored) write(claimed)
+        return claimed
     }
 
-    fun save(config: LauncherConfig) {
+    fun update(change: (Layouts) -> Layouts) {
+        val stored = layouts()
+        val changed = change(stored)
+        if (changed != stored) write(changed)
+    }
+
+    private fun read(): Layouts = try {
+        Layouts.fromJson(file.readFully().decodeToString())
+    } catch (_: FileNotFoundException) {
+        Layouts()
+    } catch (e: JSONException) {
+        Log.e("SilentLauncher", "Unreadable settings, starting over", e)
+        Layouts()
+    }
+
+    private fun write(layouts: Layouts) {
         val out = file.startWrite()
         try {
-            out.write(config.toJson(withWidgetIds = true).toByteArray())
+            out.write(layouts.toJson(withWidgetIds = true).toByteArray())
             file.finishWrite(out)
         } catch (e: IOException) {
             file.failWrite(out)

@@ -16,8 +16,8 @@ import kotlin.math.ceil
 
 /** Connects widgets to the system: pick, ask for permission, configure, then place. */
 class Widgets(private val activity: Activity, private val home: HomeScreen) {
-    /** The widget being added. With a position, it replaces the unconnected widget there. */
-    private data class Pending(val id: Int, val provider: AppId, val page: Int, val x: Int, val y: Int)
+    /** The widget being added. It replaces the unconnected widget with the id [replaces], unless that is 0. */
+    private data class Pending(val id: Int, val provider: AppId, val page: Int, val replaces: Int)
 
     private val manager = AppWidgetManager.getInstance(activity)
     private val host = AppWidgetHost(activity.applicationContext, HOST_ID)
@@ -31,19 +31,20 @@ class Widgets(private val activity: Activity, private val home: HomeScreen) {
     fun saveState(state: Bundle) {
         val p = pending ?: return
         state.putStringArray("widget", arrayOf(p.provider.component, p.provider.profile))
-        state.putIntArray("widgetPlace", intArrayOf(p.id, p.page, p.x, p.y))
+        state.putIntArray("widgetPlace", intArrayOf(p.id, p.page, p.replaces))
     }
 
     fun restoreState(state: Bundle) {
         val (component, profile) = state.getStringArray("widget") ?: return
-        val (id, page, x, y) = state.getIntArray("widgetPlace") ?: return
-        pending = Pending(id, AppId(component, profile), page, x, y)
+        val (id, page, replaces) = state.getIntArray("widgetPlace") ?: return
+        pending = Pending(id, AppId(component, profile), page, replaces)
     }
 
     /** The live view, or null when the widget is not connected on this device. */
     fun viewFor(item: WidgetItem): AppWidgetHostView? {
+        if (item.widgetId <= 0) return null
         val info = manager.getAppWidgetInfo(item.widgetId)
-        if (item.widgetId == 0 || info == null) return null
+        if (info == null) return null
         // After restoring a backup, an id may belong to another widget.
         if (info.provider != ComponentName.unflattenFromString(item.provider.component)) return null
         val view = views.getOrPut(item.widgetId) { host.createView(activity.applicationContext, item.widgetId, info) }
@@ -53,28 +54,28 @@ class Widgets(private val activity: Activity, private val home: HomeScreen) {
 
     fun forgetViewsExcept(config: LauncherConfig) = views.keys.retainAll(config.widgets.map { it.widgetId }.toSet())
 
-    fun delete(id: Int) {
-        if (id != 0) host.deleteAppWidgetId(id)
+    private fun delete(id: Int) {
+        if (id > 0) host.deleteAppWidgetId(id)
         views.remove(id)
     }
 
     /** Frees ids that nothing uses, such as after an import or an interrupted "add widget". */
-    fun deleteUnused(config: LauncherConfig) {
-        val used = config.widgets.map { it.widgetId } + listOfNotNull(pending?.id)
+    fun deleteUnused() {
+        val used = home.usedWidgets() + listOfNotNull(pending?.id)
         host.appWidgetIds.filter { it !in used }.forEach(::delete)
     }
 
     fun pick() = activity.startActivityForResult(Intent(activity, WidgetPickerActivity::class.java), REQUEST_PICK)
 
-    fun reconnect(page: Int, item: WidgetItem) = add(item.provider, page, item.x, item.y)
+    fun reconnect(page: Int, item: WidgetItem) = add(item.provider, page, item.widgetId)
 
-    private fun add(provider: AppId, page: Int, x: Int = -1, y: Int = -1) {
+    private fun add(provider: AppId, page: Int, replaces: Int = 0) {
         val component = ComponentName.unflattenFromString(provider.component)
         val user = repository.userFor(provider.profile)
         if (component == null || user == null) return activity.toast(R.string.widget_unavailable)
         cancel()
         val id = host.allocateAppWidgetId()
-        pending = Pending(id, provider, page, x, y)
+        pending = Pending(id, provider, page, replaces)
         if (manager.bindAppWidgetIdIfAllowed(id, user, component, null)) return configure()
         val request = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -149,16 +150,9 @@ class Widgets(private val activity: Activity, private val home: HomeScreen) {
         val p = pending ?: return
         val info = manager.getAppWidgetInfo(p.id) ?: return fail()
         pending = null
-        if (p.x >= 0) {
-            home.update { config ->
-                config.copy(pages = config.pages.mapIndexed { i, page ->
-                    if (i != p.page) page else Page(page.items.map {
-                        if (it is WidgetItem && it.provider == p.provider && it.x == p.x && it.y == p.y)
-                            it.copy(widgetId = p.id) else it
-                    })
-                })
-            }
-            deleteUnused(home.config)
+        if (p.replaces != 0) {
+            home.updateAll { it.withWidgetId(p.replaces, p.id) }
+            deleteUnused()
             return
         }
         val (w, h) = sizeInCells(info)

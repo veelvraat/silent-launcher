@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.LauncherApps
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -35,6 +36,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     private lateinit var recentApps: RecentApps
     private lateinit var adapter: DrawerAdapter
     private lateinit var home: View
+    private lateinit var store: ConfigStore
     private lateinit var homeScreen: HomeScreen
     private lateinit var drawer: View
     private lateinit var search: EditText
@@ -99,7 +101,11 @@ class MainActivity : Activity(), HomeScreen.Host {
         list.adapter = adapter
         list.layoutManager = GridLayoutManager(this, columns).apply { spanSizeLookup = adapter.spans }
 
-        homeScreen = HomeScreen(this, ConfigStore(this), this)
+        // After unfolding or rotating, the icons show at once instead of when the list has loaded again.
+        @Suppress("DEPRECATION")
+        appList = lastNonConfigurationInstance as? AppList
+        store = ConfigStore(this)
+        homeScreen = HomeScreen(this, store, this)
         savedInstanceState?.let {
             homeScreen.widgets.restoreState(it)
             homeScreen.showPage(it.getInt("page"), animate = false)
@@ -136,6 +142,15 @@ class MainActivity : Activity(), HomeScreen.Host {
         super.onStart()
         homeScreen.onStart()
     }
+
+    /** The system does not always recreate the activity for a new size, but the layout depends on it. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!currentScreen().matches(store.screen)) recreate()
+    }
+
+    @Deprecated("The replacement needs AndroidX")
+    override fun onRetainNonConfigurationInstance(): Any? = appList
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

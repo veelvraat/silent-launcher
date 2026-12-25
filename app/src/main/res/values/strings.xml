@@ -15,6 +15,7 @@
     <string name="remove">Remove</string>
     <string name="remove_page">Remove page</string>
     <string name="remove_page_question">Remove this page with its icons and widgets?</string>
+    <string name="remove_page_everywhere_question">Remove this page with its icons and widgets? It is also removed from the layouts of other screens, where it is not empty.</string>
     <string name="widgets">Widgets</string>
     <string name="settings">Settings</string>
     <string name="no_widgets">No widgets</string>
@@ -25,6 +26,9 @@
     <string name="grid">Page grid</string>
     <string name="columns">Columns</string>
     <string name="rows">Rows</string>
+    <string name="layout_scope">The grid, the icons and their places are separate for each screen size and orientation. This one is %1$d × %2$d.</string>
+    <string name="reset_layout">Start over from the most similar screen</string>
+    <string name="reset_layout_question">The layout of this screen will be replaced with a copy of the most similar one.</string>
     <string name="lock_layout">Lock layout</string>
     <string name="layout_locked">The layout is locked. You can unlock it in the settings.</string>
     <string name="icons">Icons on pages</string>
