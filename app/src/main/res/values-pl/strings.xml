@@ -27,5 +27,14 @@
     <string name="icons">Ikony na ekranach</string>
     <string name="show_labels">Pokazuj podpisy</string>
     <string name="icon_size">Rozmiar ikon</string>
+    <string name="backup">Kopia ustawień</string>
+    <string name="export_settings">Eksportuj do pliku JSON</string>
+    <string name="export_done">Ustawienia zapisane</string>
+    <string name="export_failed">Nie udało się zapisać pliku</string>
+    <string name="import_settings">Importuj z pliku JSON</string>
+    <string name="import_question">Import zastąpi obecne ustawienia i ekrany.</string>
+    <string name="import_replace">Zastąp</string>
+    <string name="import_done">Ustawienia wczytane</string>
+    <string name="import_failed">To nie jest prawidłowy plik ustawień</string>
     <string name="system">System</string>
 </resources>

@@ -25,6 +25,10 @@
             <TextView android:id="@+id/icon_size_value" style="@style/SettingValue" />
         </LinearLayout>
 
+        <TextView style="@style/SettingHeader" android:text="@string/backup" />
+        <TextView android:id="@+id/export_settings" style="@style/SettingAction" android:text="@string/export_settings" />
+        <TextView android:id="@+id/import_settings" style="@style/SettingAction" android:text="@string/import_settings" />
+
         <TextView style="@style/SettingHeader" android:text="@string/system" />
         <TextView android:id="@+id/change_launcher" style="@style/SettingAction" android:text="@string/change_launcher" />
     </LinearLayout>

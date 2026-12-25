@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** An app or widget provider. The profile is a name, not a device-specific number, so it also works on another device. */
+/** An app or widget provider. The profile is a name, not a device-specific number, so it survives export. */
 data class AppId(val component: String, val profile: String)
 
 /** Something that takes up cells on a home screen page. */
@@ -19,7 +19,7 @@ sealed interface HomeItem {
     fun overlaps(o: HomeItem) = x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h
 }
 
-/** The label is kept to name apps that are not installed. */
+/** The label is kept to name apps that are not installed, for example after an import. */
 data class AppItem(val app: AppId, val label: String, override val x: Int = 0, override val y: Int = 0) : HomeItem {
     override val w get() = 1
     override val h get() = 1
@@ -76,7 +76,7 @@ data class LauncherConfig(
         return copy(pages = pages + Page(listOf(sized.moved(0, 0)))) to pages.size
     }
 
-    /** Makes everything fit the grid, for example after it shrank. */
+    /** Makes everything fit the grid: after the grid shrank, or after an import. */
     fun normalized(): LauncherConfig {
         val overflow = mutableListOf<Pair<Int, HomeItem>>()
         var result = copy(pages = pages.ifEmpty { listOf(Page()) }.mapIndexed { index, page ->
@@ -97,7 +97,21 @@ data class LauncherConfig(
         return if (result == this) this else result
     }
 
-    fun toJson(): String = JSONObject()
+    /** Keeps widgets working when an import holds ones that are already connected on this device. */
+    fun reusingWidgets(current: LauncherConfig): LauncherConfig {
+        val available = current.widgets.filter { it.widgetId != 0 }.toMutableList()
+        return copy(pages = pages.map { page ->
+            Page(page.items.map { item ->
+                if (item !is WidgetItem) return@map item
+                val match = available.firstOrNull { it.provider == item.provider }
+                available.remove(match)
+                item.copy(widgetId = match?.widgetId ?: 0)
+            })
+        })
+    }
+
+    /** Widget ids mean nothing on another device, so an export leaves them out. */
+    fun toJson(withWidgetIds: Boolean): String = JSONObject()
         .put("format", FORMAT)
         .put("version", VERSION)
         .put(
@@ -112,7 +126,7 @@ data class LauncherConfig(
                         .put("profile", item.app.profile).put("label", item.label)
                     is WidgetItem -> json.put("type", "widget").put("component", item.provider.component)
                         .put("profile", item.provider.profile).put("w", item.w).put("h", item.h)
-                        .put("widgetId", item.widgetId)
+                        .apply { if (withWidgetIds) put("widgetId", item.widgetId) }
                 }
                 json.put("x", item.x).put("y", item.y)
             }))
@@ -126,7 +140,7 @@ data class LauncherConfig(
         val ROWS = 4..10
         val ICON_SIZES = 32..72
 
-        /** Reads a stored file; call [normalized] before showing it. Throws [JSONException] if it is not ours. */
+        /** Reads a stored or imported file; call [normalized] before showing it. Throws [JSONException] if it is not ours. */
         fun fromJson(text: String): LauncherConfig {
             val json = JSONObject(text)
             if (json.optString("format") != FORMAT) throw JSONException("Not a Silent Launcher file")

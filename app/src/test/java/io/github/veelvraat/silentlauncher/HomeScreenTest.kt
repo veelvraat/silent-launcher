@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.os.UserHandle
@@ -18,6 +19,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Robolectric
@@ -30,6 +32,8 @@ import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowAppWidgetHost
 import org.robolectric.shadows.ShadowAppWidgetManager
 import org.robolectric.shadows.ShadowChoreographer
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
@@ -321,7 +325,7 @@ class HomeScreenTest : LauncherTest() {
         assertTrue(config.widgets.isEmpty())
     }
 
-    @Test fun unconnectedWidgetShowsPlaceholderAndConnectsOnTap() {
+    @Test fun importedWidgetShowsPlaceholderAndConnectsOnTap() {
         installClock()
         startWith(listOf(WidgetItem(AppId(clock.flattenToShortString(), PERSONAL), 0, 1, 1, 2, 2)))
         val placeholder = workspace.current().childAt(workspace.current().cellWidth * 1.5f, workspace.current().cellHeight * 1.5f)
@@ -349,5 +353,37 @@ class HomeScreenTest : LauncherTest() {
         val icon = workspace.current().getChildAt(0)
         assertEquals(View.GONE, icon.findViewById<View>(R.id.label).visibility)
         assertEquals(104, icon.findViewById<View>(R.id.icon).width) // 52 dp at 2x.
+    }
+
+    @Test fun exportAndImportThroughFiles() {
+        val before = LauncherConfig(5, 5, false, 40, listOf(Page(listOf(app("Mapy", 4, 4))), Page()))
+        store.save(before)
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val uri = Uri.parse("content://files/launcher.json")
+        val resolver = shadowOf(context.contentResolver)
+
+        fun result(button: Int) {
+            settings.findViewById<View>(button).performClick()
+            val request = shadowOf(settings).nextStartedActivityForResult
+            shadowOf(settings).receiveResult(request.intent, android.app.Activity.RESULT_OK, Intent().setData(uri))
+            repeat(20) { Thread.sleep(20); idle() }
+        }
+        val out = ByteArrayOutputStream()
+        resolver.registerOutputStream(uri, out)
+        result(R.id.export_settings)
+        assertEquals(before, LauncherConfig.fromJson(out.toString("UTF-8")))
+
+        store.save(LauncherConfig())
+        resolver.registerInputStream(uri, ByteArrayInputStream("not json".toByteArray()))
+        result(R.id.import_settings)
+        assertEquals(LauncherConfig(), config)
+
+        resolver.registerInputStream(uri, ByteArrayInputStream(out.toByteArray()))
+        result(R.id.import_settings)
+        assertEquals("asks before replacing", LauncherConfig(), config)
+        assertNotNull(ShadowAlertDialog.getLatestAlertDialog())
+        ShadowAlertDialog.getLatestAlertDialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        idle()
+        assertEquals(before, config)
     }
 }

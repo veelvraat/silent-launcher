@@ -51,12 +51,23 @@ class LayoutTest {
         assertEquals(app("0-0", 0, 0), small.pages[0].items[0])
     }
 
-    @Test fun jsonKeepsEverything() {
+    @Test fun jsonKeepsEverythingButWidgetIds() {
         val config = LauncherConfig(
             5, 7, false, 60,
             listOf(Page(listOf(app("a", 1, 2, WORK), widget(0, 3, 3, 2))), Page(), Page(listOf(app("Żółw", 0, 0)))),
         )
-        assertEquals(config, LauncherConfig.fromJson(config.toJson()))
+        assertEquals(config, LauncherConfig.fromJson(config.toJson(withWidgetIds = true)))
+        val exported = config.toJson(withWidgetIds = false)
+        assertFalse("widgetId" in exported)
+        val imported = LauncherConfig.fromJson(exported)
+        assertEquals(0, imported.widgets.single().widgetId)
+        assertEquals(config, imported.reusingWidgets(config))
+    }
+
+    @Test fun oneConnectedWidgetIsReusedOnlyOnce() {
+        val current = LauncherConfig(pages = listOf(Page(listOf(widget(0, 0, 1, 1)))))
+        val imported = LauncherConfig(pages = listOf(Page(listOf(widget(0, 0, 1, 1, 0), widget(1, 0, 1, 1, 0)))))
+        assertEquals(listOf(7, 0), imported.reusingWidgets(current).widgets.map { it.widgetId })
     }
 
     @Test fun badFilesAreRefused() {

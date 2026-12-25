@@ -58,7 +58,7 @@ class Widgets(private val activity: Activity, private val home: HomeScreen) {
         views.remove(id)
     }
 
-    /** Frees ids that nothing uses, such as after an interrupted "add widget". */
+    /** Frees ids that nothing uses, such as after an import or an interrupted "add widget". */
     fun deleteUnused(config: LauncherConfig) {
         val used = config.widgets.map { it.widgetId } + listOfNotNull(pending?.id)
         host.appWidgetIds.filter { it !in used }.forEach(::delete)
