@@ -10,7 +10,10 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
-/** Overview of all pages: add with the + tiles, reorder by dragging, remove, and open settings or widgets. */
+/**
+ * Overview of all pages: add with the + tiles, reorder by dragging, remove, and open settings or widgets.
+ * When the layout is locked, it only shows the pages and opens the settings.
+ */
 class PageEditor(private val activity: Activity, private val home: HomeScreen) {
     private val root: View = activity.findViewById(R.id.editor)
     private val list: RecyclerView = activity.findViewById(R.id.pages)
@@ -18,6 +21,10 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
 
     /** Page numbers in the order shown now. Differs from the saved order only during a drag. */
     private var order = mutableListOf<Int>()
+
+    private val locked get() = home.config.locked
+    /** List position of the first page, after the + tile. */
+    private val firstPage get() = if (locked) 0 else 1
 
     val isOpen get() = root.visibility == View.VISIBLE
 
@@ -34,6 +41,7 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
 
     fun open() {
         refresh()
+        activity.findViewById<View>(R.id.add_widget).visibility = if (locked) View.GONE else View.VISIBLE
         // Not GONE: the pages must keep their size to be drawn as previews.
         home.workspace.visibility = View.INVISIBLE
         root.visibility = View.VISIBLE
@@ -53,14 +61,14 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
 
     private fun scrollTo(page: Int) {
         val offset = (home.workspace.width * (1 - PAGE_SCALE) / 2).toInt()
-        (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(page + 1, offset)
+        (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(page + firstPage, offset)
     }
 
     private inner class Adapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         /** Nothing before the first opening, when the pages have no size yet. */
-        override fun getItemCount() = if (order.isEmpty()) 0 else order.size + 2
+        override fun getItemCount() = if (order.isEmpty()) 0 else order.size + 2 * firstPage
         override fun getItemViewType(position: Int) =
-            if (position == 0 || position == order.size + 1) R.layout.item_add_page else R.layout.item_page
+            if (position - firstPage in order.indices) R.layout.item_page else R.layout.item_add_page
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val view = LayoutInflater.from(parent.context).inflate(viewType, parent, false)
@@ -82,9 +90,10 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
                 return
             }
             view.layoutParams.width = (home.workspace.width * PAGE_SCALE).toInt()
-            val page = order[position - 1]
+            val index = position - firstPage
+            val page = order[index]
             view.isSelected = page == home.workspace.currentPage
-            view.contentDescription = activity.getString(R.string.page_position, position, order.size)
+            view.contentDescription = activity.getString(R.string.page_position, index + 1, order.size)
             view.findViewById<FrameLayout>(R.id.preview).apply {
                 removeAllViews()
                 addView(SnapshotView(activity, home.workspace.page(page)))
@@ -94,7 +103,7 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
                 close()
             }
             view.findViewById<View>(R.id.remove_page).apply {
-                visibility = if (order.size > 1) View.VISIBLE else View.GONE
+                visibility = if (order.size > 1 && !locked) View.VISIBLE else View.GONE
                 setOnClickListener { home.removePage(page, ::refresh) }
             }
         }
@@ -102,7 +111,7 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
 
     private inner class DragPages : ItemTouchHelper.Callback() {
         override fun getMovementFlags(list: RecyclerView, holder: RecyclerView.ViewHolder) =
-            if (holder.itemViewType == R.layout.item_page)
+            if (holder.itemViewType == R.layout.item_page && !locked)
                 makeMovementFlags(ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT, 0)
             else 0
 

@@ -25,6 +25,8 @@
     <string name="grid">Page grid</string>
     <string name="columns">Columns</string>
     <string name="rows">Rows</string>
+    <string name="lock_layout">Lock layout</string>
+    <string name="layout_locked">The layout is locked. You can unlock it in the settings.</string>
     <string name="icons">Icons on pages</string>
     <string name="show_labels">Show labels</string>
     <string name="icon_size">Icon size</string>
