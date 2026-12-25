@@ -2,7 +2,7 @@
 A very minimalistic and simple launcher for Android
 
 Swipe up on the home screen to open the app drawer: a focused search box, two rows of
-recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically.
+recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically. Swipe down to open the system notifications.
 
 Home screens:
 
@@ -19,8 +19,8 @@ Home screens:
   change something on it. The number and order of pages, the lock and the marked apps are the same everywhere.
 - The settings lock the layout, change the grid, icon labels and icon size, and export or import everything as JSON.
 
-No network access. The only permission is the optional notification access, and notifications are kept
-in memory only. If Android blocks it for an app installed from an APK file, first choose "Allow
+No network access. The only permission to allow is the optional notification access, and notifications
+are kept in memory only. If Android blocks it for an app installed from an APK file, first choose "Allow
 restricted settings" in the menu of the launcher's app info screen.
 
 English and Polish; to add a language, translate `app/src/main/res/values/strings.xml` into
