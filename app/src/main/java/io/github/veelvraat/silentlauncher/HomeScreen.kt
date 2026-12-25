@@ -17,7 +17,7 @@ import android.widget.Toast
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** The home screen pages: shows them, and handles dragging and editing. */
+/** The home screen pages: shows them, and handles dragging, resizing and editing. */
 class HomeScreen(private val activity: Activity, private val store: ConfigStore, private val host: Host) {
     interface Host {
         val appList: AppList?
@@ -27,6 +27,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         fun captureGesture(handler: (MotionEvent) -> Unit)
     }
 
+    val widgets = Widgets(activity, this)
     val workspace: Workspace = activity.findViewById(R.id.workspace)
     var config = store.load().normalized()
         private set
@@ -34,11 +35,12 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     private val layer: FrameLayout = activity.findViewById(R.id.drag_layer)
     private val indicator: PageIndicator = activity.findViewById(R.id.indicator)
     private val removeZone: TextView = activity.findViewById(R.id.remove_zone)
+    private val resizeFrame: ResizeFrame = activity.findViewById(R.id.resize_frame)
     private val editor = PageEditor(activity, this)
     private val density = activity.resources.displayMetrics.density
     private var drag: Drag? = null
 
-    val isBusy get() = editor.isOpen || drag != null || workspace.isScrolling
+    val isBusy get() = editor.isOpen || resizeFrame.visibility == View.VISIBLE || drag != null || workspace.isScrolling
 
     init {
         workspace.onPageChanged = ::showIndicator
@@ -46,9 +48,23 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         render()
     }
 
-    fun cancelModes() {
+    fun onStart() {
+        widgets.startListening()
+        widgets.deleteUnused(config)
+    }
+
+    fun onStop() {
+        cancelModes()
+        widgets.stopListening()
+    }
+
+    /** Returns true when there was something to close. */
+    fun cancelModes(): Boolean {
+        val wasBusy = editor.isOpen || resizeFrame.visibility == View.VISIBLE
         drag?.finish(commit = false)
+        resizeFrame.hide()
         editor.close()
+        return wasBusy
     }
 
     fun update(change: (LauncherConfig) -> LauncherConfig) {
@@ -61,8 +77,12 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
 
     fun showPage(index: Int, animate: Boolean = true) = workspace.showPage(index, animate)
 
-    fun openEditor() = editor.open()
+    fun openEditor() {
+        resizeFrame.hide()
+        editor.open()
+    }
 
+    /** Rebuilds the pages. Widget views are kept, so they do not flicker or lose their state. */
     fun render() {
         while (workspace.childCount > config.pages.size) workspace.removeViewAt(workspace.childCount - 1)
         while (workspace.childCount < config.pages.size) workspace.addView(PageLayout(activity))
@@ -71,10 +91,15 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
             val layout = workspace.page(i)
             layout.configure(config)
             for (item in page.items) {
-                if (item is AppItem) layout.addView(iconView(item), PageLayout.Cells(item))
+                val view = when (item) {
+                    is AppItem -> iconView(item)
+                    is WidgetItem -> widgets.viewFor(item) ?: missingWidgetView(i, item)
+                }
+                layout.addView(view, PageLayout.Cells(item))
             }
         }
         drag?.hideSource()
+        widgets.forgetViewsExcept(config)
         if (workspace.currentPage >= config.pages.size) workspace.showPage(config.pages.size - 1, animate = false)
         showIndicator()
     }
@@ -110,6 +135,15 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         }
         return view
     }
+
+    private fun missingWidgetView(page: Int, item: WidgetItem): View =
+        TextView(activity).apply {
+            setText(R.string.widget_missing)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.panel)
+            setOnClickListener { widgets.reconnect(page, item) }
+        }
 
     fun removePackage(packageName: String, profile: String) = update { config ->
         config.copy(pages = config.pages.map { page ->
@@ -276,9 +310,10 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
             if (!commit) return
             val place = target
             when {
-                !moved -> Unit
+                !moved -> if (item is WidgetItem) startResize(item)
                 overRemove -> if (fromPage != null) {
                     update { it.withPage(fromPage, it.pages[fromPage].items - item) }
+                    if (item is WidgetItem) widgets.delete(item.widgetId)
                 }
                 place != null -> drop(place)
                 fromPage == null -> activity.toast(R.string.no_room)
@@ -292,6 +327,34 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
                 else config.withPage(fromPage, config.pages[fromPage].items - item)
                 lifted.place(lifted.pages[page].items, place)?.let { lifted.withPage(page, it) } ?: config
             }
+        }
+    }
+
+    // Resizing
+
+    /** Shows handles around a widget on the current page. */
+    fun startResize(widget: WidgetItem) {
+        val index = workspace.currentPage
+        var item = widget
+        val page = workspace.page(index)
+        fun bounds() = page.boundsOf(item).apply {
+            val origin = workspace.windowPosition()
+            offset(origin[0].toFloat(), origin[1].toFloat())
+        }
+        resizeFrame.show(bounds()) { edges ->
+            // The edges the user dragged to, snapped to cells.
+            val origin = workspace.windowPosition()
+            val left = ((edges.left - origin[0]) / page.cellWidth).roundToInt().coerceIn(0, config.columns - 1)
+            val top = ((edges.top - origin[1]) / page.cellHeight).roundToInt().coerceIn(0, config.rows - 1)
+            val right = ((edges.right - origin[0]) / page.cellWidth).roundToInt().coerceIn(left + 1, config.columns)
+            val bottom = ((edges.bottom - origin[1]) / page.cellHeight).roundToInt().coerceIn(top + 1, config.rows)
+            val resized = item.moved(left, top, right - left, bottom - top) as WidgetItem
+            val others = config.pages[index].items - item
+            if (resized != item && others.none(resized::overlaps)) {
+                update { it.withPage(index, others + resized) }
+                item = resized
+            }
+            bounds()
         }
     }
 
@@ -315,6 +378,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         fun remove() {
             val current = workspace.currentPage
             update { it.copy(pages = it.pages.filterIndexed { i, _ -> i != index }) }
+            widgets.deleteUnused(config)
             if (index < current) showPage(current - 1, animate = false)
             onRemoved()
         }

@@ -100,6 +100,7 @@ class MainActivity : Activity(), HomeScreen.Host {
 
         homeScreen = HomeScreen(this, ConfigStore(this), this)
         savedInstanceState?.let {
+            homeScreen.widgets.restoreState(it)
             homeScreen.showPage(it.getInt("page"), animate = false)
         }
 
@@ -130,15 +131,26 @@ class MainActivity : Activity(), HomeScreen.Host {
         reload()
     }
 
+    override fun onStart() {
+        super.onStart()
+        homeScreen.onStart()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("page", homeScreen.workspace.currentPage)
+        homeScreen.widgets.saveState(outState)
+    }
+
+    @Deprecated("The replacement needs AndroidX")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        homeScreen.widgets.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onStop() {
         super.onStop()
         gestureHandler = null
-        homeScreen.cancelModes()
+        homeScreen.onStop()
         // Coming back from an app shows the home screen, not the drawer.
         closeDrawer(animate = false)
     }

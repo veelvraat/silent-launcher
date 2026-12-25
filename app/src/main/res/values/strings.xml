@@ -14,6 +14,10 @@
     <string name="remove">Remove</string>
     <string name="remove_page">Remove page</string>
     <string name="remove_page_question">Remove this page with its icons and widgets?</string>
+    <string name="widgets">Widgets</string>
+    <string name="no_widgets">No widgets</string>
     <string name="no_room">No room on this page</string>
     <string name="app_missing">This app is not on this device</string>
+    <string name="widget_missing">Tap to connect the widget</string>
+    <string name="widget_unavailable">This widget is not available</string>
 </resources>
