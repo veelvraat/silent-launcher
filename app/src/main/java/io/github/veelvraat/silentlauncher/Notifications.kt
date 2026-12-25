@@ -77,9 +77,12 @@ object Notifications {
         onChanged?.invoke()
     }
 
-    /** Removes it from the system too. */
-    fun dismiss(key: String) {
-        service?.cancelNotification(key)
+    /** Removes it from the system too, and the summary of its group when nothing else is left there. */
+    fun dismiss(entry: NotificationEntry) {
+        val service = service ?: return
+        val rest = all.filter { it.group == entry.group && it.key != entry.key }
+        service.cancelNotification(entry.key)
+        if (rest.all { it.isSummary }) rest.forEach { service.cancelNotification(it.key) }
     }
 }
 
