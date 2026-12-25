@@ -30,6 +30,26 @@
     <string name="icons">Icons on pages</string>
     <string name="show_labels">Show labels</string>
     <string name="icon_size">Icon size</string>
+    <string name="notifications">Notifications</string>
+    <string name="no_notifications">No notifications</string>
+    <string name="notification_access">Notification access</string>
+    <string name="notification_access_needed">To show notifications here and their number on app icons, Silent Launcher needs notification access. Notifications are never stored and never leave this device.</string>
+    <string name="notification_access_allow">Allow access</string>
+    <string name="notification_apps">Important and hidden apps</string>
+    <string name="notification_options">Options for %1$s</string>
+    <string name="notification_settings">Notification settings</string>
+    <string name="mark_important">Important: show first</string>
+    <string name="mark_normal">No longer important</string>
+    <string name="mark_hidden">Unimportant: do not show</string>
+    <string name="hidden_done">Hidden. You can undo this in the settings.</string>
+    <string name="rule_important">Important</string>
+    <string name="rule_normal">Normal</string>
+    <string name="rule_hidden">Unimportant (hidden)</string>
+    <string name="other_apps">Other apps</string>
+    <plurals name="notification_count">
+        <item quantity="one">%d notification</item>
+        <item quantity="other">%d notifications</item>
+    </plurals>
     <string name="backup">Backup</string>
     <string name="export_settings">Export to a JSON file</string>
     <string name="export_done">Settings saved</string>

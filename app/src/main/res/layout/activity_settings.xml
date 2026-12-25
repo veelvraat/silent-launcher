@@ -27,6 +27,10 @@
             <TextView android:id="@+id/icon_size_value" style="@style/SettingValue" />
         </LinearLayout>
 
+        <TextView style="@style/SettingHeader" android:text="@string/notifications" />
+        <TextView android:id="@+id/notification_apps" style="@style/SettingAction" android:text="@string/notification_apps" />
+        <TextView android:id="@+id/notification_access" style="@style/SettingAction" android:text="@string/notification_access" />
+
         <TextView style="@style/SettingHeader" android:text="@string/backup" />
         <TextView android:id="@+id/export_settings" style="@style/SettingAction" android:text="@string/export_settings" />
         <TextView android:id="@+id/import_settings" style="@style/SettingAction" android:text="@string/import_settings" />

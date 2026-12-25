@@ -27,6 +27,9 @@ class AppEntry(
 
 class AppList(val apps: List<AppEntry>, val hasWorkProfile: Boolean) {
     val byId = apps.associateBy { it.id }
+
+    /** An app can have several icons; the first one stands for it. */
+    val byPackage = apps.reversed().associateBy { it.id.packageId }
 }
 
 class AppRepository(private val context: Context) {

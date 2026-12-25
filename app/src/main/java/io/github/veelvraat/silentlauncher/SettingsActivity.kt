@@ -30,8 +30,10 @@ class SettingsActivity : Activity() {
         setContentView(R.layout.activity_settings)
         findViewById<View>(R.id.root).padForSystemBars()
         store = ConfigStore(this)
-        config = store.load()
-        showValues()
+        findViewById<View>(R.id.notification_access).setOnClickListener { openNotificationAccess() }
+        findViewById<View>(R.id.notification_apps).setOnClickListener {
+            start(Intent(this, NotificationAppsActivity::class.java), null)
+        }
         findViewById<View>(R.id.change_launcher).setOnClickListener {
             start(Intent(Settings.ACTION_HOME_SETTINGS), null)
         }
@@ -46,6 +48,13 @@ class SettingsActivity : Activity() {
             // Many file providers do not know the JSON type, so any file can be chosen.
             start(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_IMPORT)
         }
+    }
+
+    /** Loaded here, because the list of notification apps changes the same file. */
+    override fun onStart() {
+        super.onStart()
+        config = store.load()
+        showValues()
     }
 
     override fun onDestroy() {

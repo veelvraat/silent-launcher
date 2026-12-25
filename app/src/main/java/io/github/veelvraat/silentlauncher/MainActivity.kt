@@ -175,10 +175,11 @@ class MainActivity : Activity(), HomeScreen.Host {
     @Deprecated("Needed on Android 12 and older")
     override fun onBackPressed() = goBack()
 
-    /** Closes whatever is open, but stays on the same page. */
+    /** Closes whatever is open, the notifications too, but stays on the same page. */
     private fun goBack() {
-        homeScreen.cancelModes()
+        val wasOpen = homeScreen.cancelModes() || drawerOpen
         closeDrawer()
+        if (!wasOpen) homeScreen.leaveNotifications()
     }
 
     /** With gesture navigation, a swipe up from the very bottom means Home and must not open the drawer. */

@@ -7,8 +7,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.util.AttributeSet
 import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
@@ -140,8 +142,41 @@ class SnapshotView(context: Context, private val source: View) : View(context) {
     }
 }
 
-/** Dots that show which page is open. */
-class PageIndicator(context: Context, attrs: android.util.AttributeSet?) : View(context, attrs) {
+/** An app icon with the number of notifications in its corner. */
+class BadgedIconView(context: Context, attrs: AttributeSet?) : ImageView(context, attrs) {
+    private val density = resources.displayMetrics.density
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.danger) }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+    }
+
+    /** Nothing is shown for 0. */
+    var badge = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (badge == 0) return
+        val text = if (badge > 99) "99+" else badge.toString()
+        val height = maxOf(width * 0.38f, 16 * density)
+        textPaint.textSize = height * 0.68f
+        // Round for one digit, longer for more.
+        val badgeWidth = maxOf(height, textPaint.measureText(text) + height * 0.5f)
+        val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) 0f else width - badgeWidth
+        canvas.drawRoundRect(left, 0f, left + badgeWidth, height, height / 2, height / 2, fill)
+        val baseline = height / 2 - (textPaint.ascent() + textPaint.descent()) / 2
+        canvas.drawText(text, left + badgeWidth / 2, baseline, textPaint)
+    }
+}
+
+/** Dots that show which page is open. The first one, a ring, is the notifications page. */
+class PageIndicator(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private var count = 1
     private var current = 0
@@ -149,19 +184,22 @@ class PageIndicator(context: Context, attrs: android.util.AttributeSet?) : View(
     fun show(count: Int, current: Int) {
         this.count = count
         this.current = current
-        contentDescription = resources.getString(R.string.page_position, current + 1, count)
+        contentDescription = if (current == Workspace.NOTIFICATIONS) resources.getString(R.string.notifications)
+        else resources.getString(R.string.page_position, current + 1, count)
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (count < 2) return
         val density = resources.displayMetrics.density
         // Many pages still have to fit the width.
-        val step = minOf(14 * density, width.toFloat() / count)
+        val step = minOf(14 * density, width.toFloat() / (count + 1))
         val radius = minOf(3 * density, step / 3)
-        for (i in 0 until count) {
-            paint.alpha = if (i == current) 255 else 110
-            canvas.drawCircle(width / 2f + (i - (count - 1) / 2f) * step, height / 2f, radius, paint)
+        paint.strokeWidth = density
+        for (i in Workspace.NOTIFICATIONS until count) {
+            val ring = i == Workspace.NOTIFICATIONS && i != current
+            paint.style = if (ring) Paint.Style.STROKE else Paint.Style.FILL
+            paint.alpha = if (i == current) 255 else if (ring) 170 else 110
+            canvas.drawCircle(width / 2f + (i + 1 - count / 2f) * step, height / 2f, radius, paint)
         }
     }
 }
