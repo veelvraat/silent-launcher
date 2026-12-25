@@ -65,7 +65,7 @@
         <item name="android:layout_weight">1</item>
     </style>
     <style name="EditorButton">
-        <item name="android:layout_width">120dp</item>
+        <item name="android:layout_width">112dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">?android:attr/selectableItemBackground</item>
         <item name="android:drawablePadding">8dp</item>

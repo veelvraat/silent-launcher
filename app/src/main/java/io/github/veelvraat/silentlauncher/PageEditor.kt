@@ -11,8 +11,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
 /**
- * Overview of all pages: add with the + tiles, reorder by dragging, remove, and open settings or widgets.
- * When the layout is locked, it only shows the pages and opens the settings.
+ * Overview of all pages: add with the + tiles, reorder by dragging, remove, and open settings, wallpapers or widgets.
+ * When the layout is locked, it only shows the pages and opens settings and wallpapers.
  */
 class PageEditor(private val activity: Activity, private val home: HomeScreen) {
     private val root: View = activity.findViewById(R.id.editor)
@@ -35,6 +35,11 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
         activity.findViewById<View>(R.id.add_widget).setOnClickListener { home.widgets.pick() }
         activity.findViewById<View>(R.id.open_settings).setOnClickListener {
             activity.startActivity(Intent(activity, SettingsActivity::class.java))
+        }
+        activity.findViewById<View>(R.id.change_wallpaper).setOnClickListener {
+            // Always a choice, because the phone's own wallpapers and the photo apps are all useful here.
+            val title = activity.getString(R.string.wallpaper)
+            activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), title))
         }
         root.setOnClickListener { close() }
     }
