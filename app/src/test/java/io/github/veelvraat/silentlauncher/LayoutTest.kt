@@ -55,7 +55,7 @@ class LayoutTest {
         val config = LauncherConfig(
             5, 7, false, 60,
             listOf(Page(listOf(app("a", 1, 2, WORK), widget(0, 3, 3, 2))), Page(), Page(listOf(app("Żółw", 0, 0)))),
-            listOf(NotificationRule(PackageId("app.a", WORK), "A", true), NotificationRule(PackageId("b", PERSONAL), "B", false)),
+            notificationRules = listOf(NotificationRule(PackageId("app.a", WORK), "A", true), NotificationRule(PackageId("b", PERSONAL), "B", false)),
         )
         assertEquals(config, LauncherConfig.fromJson(config.toJson(withWidgetIds = true)))
         val exported = config.toJson(withWidgetIds = false)

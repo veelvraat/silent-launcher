@@ -171,6 +171,36 @@ class HomeScreenTest : LauncherTest() {
         assertTrue(drawerVisible)
     }
 
+    @Test fun homeReturnsToTheFirstPageAndBackDoesNot() {
+        startWith(listOf(app("Mapy", 0, 0)), emptyList(), emptyList())
+        fun home() { controller.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); idle() }
+        fun openLastPage() { workspace.showPage(2, animate = false); idle() }
+
+        openLastPage()
+        @Suppress("DEPRECATION") activity.onBackPressed()
+        idle()
+        assertEquals(2, workspace.currentPage)
+        home()
+        assertEquals(0, workspace.currentPage)
+        assertEquals(0, workspace.scrollX)
+
+        openLastPage()
+        openEditor()
+        assertTrue(editorVisible)
+        home()
+        assertFalse(editorVisible)
+        assertEquals(0, workspace.currentPage)
+
+        // From another app.
+        openLastPage()
+        controller.pause().stop()
+        home()
+        controller.restart().start().resume()
+        idle()
+        assertEquals(0, workspace.currentPage)
+        assertEquals(0, workspace.scrollX)
+    }
+
     @Test fun longPressInDrawerAddsAppToPage() {
         addWorkProfile()
         startWith(emptyList())
@@ -335,6 +365,42 @@ class HomeScreenTest : LauncherTest() {
         val widget = config.widgets.single()
         assertTrue(widget.widgetId != 0)
         assertEquals(listOf(1, 1, 2, 2), listOf(widget.x, widget.y, widget.w, widget.h))
+    }
+
+    @Test fun lockedLayoutCannotBeChanged() {
+        val before = LauncherConfig(locked = true, pages = listOf(Page(listOf(app("Mapy", 0, 0))), Page()))
+        store.save(before)
+        start()
+        drag(cell(0, 0), cell(2, 2))
+        // Holding an icon leads to the settings instead, even on a full page.
+        assertTrue(editorVisible)
+        assertEquals(2, pages.adapter!!.itemCount)
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.add_widget).visibility)
+        assertEquals(View.GONE, pages.getChildAt(0).findViewById<View>(R.id.remove_page).visibility)
+        @Suppress("DEPRECATION") activity.onBackPressed()
+        idle()
+
+        swipe(1200f, 700f)
+        val list = activity.findViewById<RecyclerView>(R.id.list)
+        list.findViewHolderForAdapterPosition(1)!!.itemView.performLongClick()
+        idle()
+        assertEquals(activity.getString(R.string.layout_locked), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertEquals(before, config)
+        assertTrue(launcherApps.started.isEmpty())
+    }
+
+    @Test fun lockIsSetInSettingsAndHoldsTheGrid() {
+        startWith(emptyList())
+        controller.pause().stop()
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val columns = settings.findViewById<SeekBar>(R.id.columns)
+        assertTrue(columns.isEnabled)
+        settings.findViewById<Switch>(R.id.lock_layout).performClick()
+        assertFalse(columns.isEnabled)
+        assertTrue(config.locked)
+        settings.findViewById<Switch>(R.id.lock_layout).performClick()
+        assertTrue(columns.isEnabled)
+        assertFalse(config.locked)
     }
 
     // Settings

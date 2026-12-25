@@ -6,6 +6,7 @@ recent apps (started from this launcher), and Personal / Work tabs sorted alphab
 
 Home screens:
 
+- The Home button or the system swipe up always returns to the first page.
 - Long-press an app in the drawer to put it on a page. Drag icons and widgets to move them;
   hold them at the edge of the screen to change the page, or drop them at the top to remove them.
 - Long-press the background to edit pages: add them with the + tiles, drag to reorder,
@@ -13,7 +14,7 @@ Home screens:
 - Swipe right from the first page to see your notifications. The button next to each one opens the
   app's notification settings, or marks the app as important (shown first) or unimportant (not shown).
   App icons on pages show the number of notifications. The settings list all marked apps.
-- The settings change the grid, icon labels and icon size, and export or import everything as JSON.
+- The settings lock the layout, change the grid, icon labels and icon size, and export or import everything as JSON.
 
 No network access. The only permission is the optional notification access, and notifications are kept
 in memory only. If Android blocks it for an app installed from an APK file, first choose "Allow

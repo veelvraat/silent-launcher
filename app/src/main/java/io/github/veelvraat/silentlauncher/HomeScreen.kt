@@ -212,7 +212,8 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         val page = workspace.current()
         val view = page.childAt(x, y)
         workspace.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        if (view == null) {
+        // When locked, every long press leads to the editor, so that the settings are always within reach.
+        if (view == null || config.locked) {
             host.captureGesture {}
             openEditor()
             return

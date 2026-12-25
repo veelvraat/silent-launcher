@@ -116,14 +116,17 @@ class NotificationsTest : LauncherTest() {
         controller.newIntent(Intent(Intent.ACTION_MAIN))
         idle()
         assertEquals(0, workspace.currentPage)
-        // The drawer opens from here too, and closing it stays here.
+        // The drawer opens from here too. Back closes one thing at a time.
         swipeRight()
         swipe(1200f, 1100f)
         assertTrue(drawerVisible)
-        controller.newIntent(Intent(Intent.ACTION_MAIN))
+        @Suppress("DEPRECATION") activity.onBackPressed()
         idle()
         assertFalse(drawerVisible)
         assertTrue(workspace.showsNotifications)
+        @Suppress("DEPRECATION") activity.onBackPressed()
+        idle()
+        assertEquals(0, workspace.currentPage)
         activity.recreate()
         idle()
     }

@@ -17,6 +17,8 @@
             <TextView android:id="@+id/rows_value" style="@style/SettingValue" />
         </LinearLayout>
 
+        <Switch android:id="@+id/lock_layout" style="@style/SettingRow" android:text="@string/lock_layout" />
+
         <TextView style="@style/SettingHeader" android:text="@string/icons" />
         <Switch android:id="@+id/show_labels" style="@style/SettingRow" android:text="@string/show_labels" />
         <LinearLayout style="@style/SettingRow" android:orientation="horizontal">

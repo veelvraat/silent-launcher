@@ -41,6 +41,21 @@ class MainActivityTest : LauncherTest() {
         assertEquals(null, shadowOf(activity).nextStartedActivity)
     }
 
+    @Test fun systemSwipeUpDoesNotOpenTheDrawer() {
+        start()
+        val height = activity.window.decorView.height.toFloat()
+        if (android.os.Build.VERSION.SDK_INT < 29) return
+        val gestures = android.graphics.Insets.of(0, 0, 0, 64)
+        @Suppress("DEPRECATION")
+        val insets = android.view.WindowInsets.Builder()
+            .setSystemWindowInsets(gestures).setMandatorySystemGestureInsets(gestures).build()
+        activity.findViewById<View>(R.id.main).dispatchApplyWindowInsets(insets)
+        swipe(height - 10, height - 400)
+        assertFalse(drawerVisible)
+        swipe(height - 70, height - 400)
+        assertTrue(drawerVisible)
+    }
+
     @Test fun drawerOpensBeforeTheFingerIsLifted() {
         start()
         fun send(action: Int, y: Float) = activity.dispatchTouchEvent(MotionEvent.obtain(0, 0, action, 400f, y, 0))

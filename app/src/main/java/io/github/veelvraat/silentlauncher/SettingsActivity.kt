@@ -77,6 +77,20 @@ class SettingsActivity : Activity() {
             isChecked = config.showLabels
             setOnCheckedChangeListener { _, checked -> save(config.copy(showLabels = checked)) }
         }
+        findViewById<Switch>(R.id.lock_layout).apply {
+            setOnCheckedChangeListener(null)
+            isChecked = config.locked
+            setOnCheckedChangeListener { _, checked ->
+                save(config.copy(locked = checked))
+                enableGrid()
+            }
+        }
+        enableGrid()
+    }
+
+    /** A new grid can move items, so it cannot be changed while the layout is locked. */
+    private fun enableGrid() {
+        for (bar in listOf(R.id.columns, R.id.rows)) findViewById<SeekBar>(bar).isEnabled = !config.locked
     }
 
     private fun slider(bar: Int, value: Int, range: IntRange, current: Int, change: LauncherConfig.(Int) -> LauncherConfig) {

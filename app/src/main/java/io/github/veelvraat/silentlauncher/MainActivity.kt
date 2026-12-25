@@ -57,6 +57,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     private var lastY = 0f
 
     /** Gets all touch events until the finger is lifted. */
+    private var systemGestureHeight = 0
     private var gestureHandler: ((MotionEvent) -> Unit)? = null
 
     private val reloadTask = Runnable {
@@ -117,7 +118,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         applyInsets()
 
         if (Build.VERSION.SDK_INT >= 33) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goHome)
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goBack)
         }
         launcherApps.registerCallback(packageCallback, main)
         val filter = IntentFilter().apply {
@@ -163,21 +164,26 @@ class MainActivity : Activity(), HomeScreen.Host {
         super.onDestroy()
     }
 
-    /** The Home button while the launcher is already in front. */
+    /** The Home button or the system's swipe up, from an app or from the launcher itself. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        goHome()
+        goBack()
+        homeScreen.showPage(0, animate = hasWindowFocus())
     }
 
     @SuppressLint("GestureBackNavigation") // Newer versions use the callback registered in onCreate.
     @Deprecated("Needed on Android 12 and older")
-    override fun onBackPressed() = goHome()
+    override fun onBackPressed() = goBack()
 
-    private fun goHome() {
+    /** Closes whatever is open, the notifications too, but stays on the same page. */
+    private fun goBack() {
         val wasOpen = homeScreen.cancelModes() || drawerOpen
         closeDrawer()
         if (!wasOpen) homeScreen.leaveNotifications()
     }
+
+    /** With gesture navigation, a swipe up from the very bottom means Home and must not open the drawer. */
+    private fun startsSystemGesture(event: MotionEvent) = event.y >= window.decorView.height - systemGestureHeight
 
     /**
      * Swipe up opens the drawer from anywhere on the home screen, as soon as the finger has moved a little.
@@ -202,7 +208,7 @@ class MainActivity : Activity(), HomeScreen.Host {
                 downX = event.x
                 downY = event.y
                 swipeAllowed = if (drawerOpen) !list.canScrollVertically(-1)
-                else !homeScreen.isBusy && !homeScreen.workspace.scrollsVerticallyAt(downX, downY)
+                else !homeScreen.isBusy && !startsSystemGesture(event) && !homeScreen.workspace.scrollsVerticallyAt(downX, downY)
                 swipeDone = false
             }
             MotionEvent.ACTION_POINTER_DOWN -> swipeAllowed = false
@@ -238,6 +244,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     /** Long press in the drawer: the app follows the finger to the home screen. */
     private fun dragFromDrawer(app: AppEntry) {
         list.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (homeScreen.config.locked) return toast(R.string.layout_locked)
         val x = lastX
         val y = lastY
         closeDrawer()
@@ -343,6 +350,13 @@ class MainActivity : Activity(), HomeScreen.Host {
 
     @Suppress("DEPRECATION")
     private fun applyInsets() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            findViewById<View>(R.id.main).setOnApplyWindowInsetsListener { view, insets ->
+                @Suppress("DEPRECATION")
+                systemGestureHeight = insets.mandatorySystemGestureInsets.bottom
+                view.onApplyWindowInsets(insets)
+            }
+        }
         home.padForSystemBars()
         findViewById<View>(R.id.editor).padForSystemBars()
         drawer.padForSystemBars(keyboard = true)
