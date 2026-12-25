@@ -11,37 +11,39 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.UserHandle
-import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
-/** Home screen: the wallpaper, and a drawer with all apps that opens with a swipe up. */
-class MainActivity : Activity() {
+/** The launcher: home screen pages, and a drawer with all apps that opens with a swipe up. */
+class MainActivity : Activity(), HomeScreen.Host {
     private lateinit var launcherApps: LauncherApps
     private lateinit var repository: AppRepository
     private lateinit var recentApps: RecentApps
     private lateinit var adapter: DrawerAdapter
     private lateinit var home: View
+    private lateinit var homeScreen: HomeScreen
     private lateinit var drawer: View
     private lateinit var search: EditText
     private lateinit var list: RecyclerView
 
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor()
-    private var appList: AppList? = null
+    override var appList: AppList? = null
+        private set
     private var results: List<AppEntry> = emptyList()
     private var columns = 4
     private var workTab = false
@@ -51,16 +53,25 @@ class MainActivity : Activity() {
     private var downY = 0f
     private var swipeAllowed = false
     private var swipeDone = false
+    private var lastX = 0f
+    private var lastY = 0f
+
+    /** Gets all touch events until the finger is lifted. */
+    private var gestureHandler: ((MotionEvent) -> Unit)? = null
 
     private val reloadTask = Runnable {
         loader.execute {
             val loaded = repository.load()
-            main.post { if (!isDestroyed) { appList = loaded; render() } }
+            main.post { if (!isDestroyed) { appList = loaded; render(); homeScreen.render() } }
         }
     }
 
     private val packageCallback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String, user: UserHandle) = reload()
+        override fun onPackageRemoved(packageName: String, user: UserHandle) {
+            homeScreen.removePackage(packageName, repository.profileOf(user))
+            reload()
+        }
+
         override fun onPackageAdded(packageName: String, user: UserHandle) = reload()
         override fun onPackageChanged(packageName: String, user: UserHandle) = reload()
         override fun onPackagesAvailable(names: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
@@ -83,13 +94,15 @@ class MainActivity : Activity() {
         list = findViewById(R.id.list)
 
         columns = (resources.configuration.screenWidthDp / 84).coerceAtLeast(4)
-        adapter = DrawerAdapter(columns, ::launch) { work -> workTab = work; render() }
+        adapter = DrawerAdapter(columns, ::launch, ::dragFromDrawer) { work -> workTab = work; render() }
         list.adapter = adapter
         list.layoutManager = GridLayoutManager(this, columns).apply { spanSizeLookup = adapter.spans }
 
-        findViewById<View>(R.id.change_launcher).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        homeScreen = HomeScreen(this, ConfigStore(this), this)
+        savedInstanceState?.let {
+            homeScreen.showPage(it.getInt("page"), animate = false)
         }
+
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -103,7 +116,7 @@ class MainActivity : Activity() {
         applyInsets()
 
         if (Build.VERSION.SDK_INT >= 33) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::closeDrawer)
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goHome)
         }
         launcherApps.registerCallback(packageCallback, main)
         val filter = IntentFilter().apply {
@@ -117,8 +130,15 @@ class MainActivity : Activity() {
         reload()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("page", homeScreen.workspace.currentPage)
+    }
+
     override fun onStop() {
         super.onStop()
+        gestureHandler = null
+        homeScreen.cancelDrag()
         // Coming back from an app shows the home screen, not the drawer.
         closeDrawer(animate = false)
     }
@@ -134,45 +154,81 @@ class MainActivity : Activity() {
     /** The Home button while the launcher is already in front. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        closeDrawer()
+        goHome()
     }
 
     @SuppressLint("GestureBackNavigation") // Newer versions use the callback registered in onCreate.
     @Deprecated("Needed on Android 12 and older")
-    override fun onBackPressed() = closeDrawer()
+    override fun onBackPressed() = goHome()
+
+    private fun goHome() {
+        homeScreen.cancelDrag()
+        closeDrawer()
+    }
 
     /**
      * Swipe up opens the drawer from anywhere on the home screen, as soon as the finger has moved a little.
      * Swipe down closes it when its list is at the top, but only on release, so that scrolling does not close it.
      */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        lastX = event.x
+        lastY = event.y
+        gestureHandler?.let { handler ->
+            val ends = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
+            if (event.actionMasked != MotionEvent.ACTION_DOWN) {
+                if (ends) gestureHandler = null
+                handler(event)
+                return true
+            }
+            gestureHandler = null
+        }
         val up = downY - event.y
         val density = resources.displayMetrics.density
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 downY = event.y
-                swipeAllowed = !drawerOpen || !list.canScrollVertically(-1)
+                swipeAllowed = if (drawerOpen) !list.canScrollVertically(-1)
+                else !homeScreen.isBusy && !homeScreen.workspace.scrollsVerticallyAt(downX, downY)
                 swipeDone = false
             }
             MotionEvent.ACTION_POINTER_DOWN -> swipeAllowed = false
-            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (swipeAllowed && !swipeDone) {
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (swipeAllowed && !swipeDone && !homeScreen.workspace.isScrolling) {
                 val vertical = abs(up) > abs(event.x - downX)
                 val released = event.actionMasked == MotionEvent.ACTION_UP
                 val open = !drawerOpen && up > OPEN_DISTANCE_DP * density
                 val close = drawerOpen && released && -up > CLOSE_DISTANCE_DP * density
                 if (vertical && (open || close)) {
                     swipeDone = true
-                    // The views below must not treat the swipe as a tap.
-                    val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
-                    super.dispatchTouchEvent(cancel)
-                    cancel.recycle()
+                    cancelTouchInViews()
                     if (open) openDrawer() else closeDrawer()
                 }
             }
         }
         // The rest of a finished swipe must not scroll or tap the drawer that just opened.
         return swipeDone || super.dispatchTouchEvent(event)
+    }
+
+    /** The views must not treat the rest of the gesture as a tap or a scroll. */
+    private fun cancelTouchInViews() {
+        val now = SystemClock.uptimeMillis()
+        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, lastX, lastY, 0)
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+    }
+
+    override fun captureGesture(handler: (MotionEvent) -> Unit) {
+        cancelTouchInViews()
+        gestureHandler = handler
+    }
+
+    /** Long press in the drawer: the app follows the finger to the home screen. */
+    private fun dragFromDrawer(app: AppEntry) {
+        list.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        val x = lastX
+        val y = lastY
+        closeDrawer()
+        homeScreen.startDragNew(app, x, y)
     }
 
     private fun openDrawer() {
@@ -233,13 +289,13 @@ class MainActivity : Activity() {
             if (query.isNotBlank() && results.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    private fun launch(app: AppEntry) {
+    override fun launch(app: AppEntry) {
         try {
             launcherApps.startMainActivity(app.component, app.user, null, null)
             recentApps.add(app.key)
         } catch (_: RuntimeException) {
             // The app or profile may be gone, or blocked by the administrator.
-            Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_LONG).show()
+            toast(R.string.launch_failed)
         }
     }
 
@@ -266,20 +322,8 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun applyInsets() {
-        drawer.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val i = insets.getInsets(
-                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
-                )
-                view.setPadding(i.left, i.top, i.right, i.bottom)
-            } else {
-                view.setPadding(
-                    insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom,
-                )
-            }
-            insets
-        }
+        home.padForSystemBars()
+        drawer.padForSystemBars(keyboard = true)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         else window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION

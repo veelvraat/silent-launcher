@@ -15,14 +15,19 @@ class AppEntry(
     val user: UserHandle,
     val label: String,
     val icon: Drawable,
-    val isWork: Boolean,
+    /** [PERSONAL], [WORK], or a serial number for other profiles, such as cloned apps. */
+    val profile: String,
     /** Component and profile serial number: stable across restarts. */
     val key: String,
 ) {
     val searchName = normalize(label)
+    val isWork get() = profile == WORK
+    val id = AppId(component.flattenToShortString(), profile)
 }
 
-class AppList(val apps: List<AppEntry>, val hasWorkProfile: Boolean)
+class AppList(val apps: List<AppEntry>, val hasWorkProfile: Boolean) {
+    val byId = apps.associateBy { it.id }
+}
 
 class AppRepository(private val context: Context) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
@@ -32,9 +37,9 @@ class AppRepository(private val context: Context) {
     fun load(): AppList {
         val density = context.resources.displayMetrics.densityDpi
         val collator = Collator.getInstance()
-        val profiles = launcherApps.profiles
+        val profiles = profiles
         val apps = profiles.flatMap { user ->
-            val work = isWork(user)
+            val profile = profileOf(user)
             val serial = userManager.getSerialNumberForUser(user)
             // The profile can disappear while we load it.
             val activities = try {
@@ -44,13 +49,23 @@ class AppRepository(private val context: Context) {
             }
             activities.filter { it.componentName.packageName != context.packageName }.map {
                 AppEntry(
-                    it.componentName, user, it.label.toString(), it.getBadgedIcon(density), work,
+                    it.componentName, user, it.label.toString(), it.getBadgedIcon(density), profile,
                     key = "${it.componentName.flattenToShortString()}#$serial",
                 )
             }
         }.sortedWith { a, b -> collator.compare(a.label, b.label) }
         return AppList(apps, profiles.any(::isWork))
     }
+
+    fun profileOf(user: UserHandle): String = when {
+        user == Process.myUserHandle() -> PERSONAL
+        isWork(user) -> WORK
+        else -> userManager.getSerialNumberForUser(user).toString()
+    }
+
+    fun userFor(profile: String): UserHandle? = profiles.firstOrNull { profileOf(it) == profile }
+
+    val profiles: List<UserHandle> get() = launcherApps.profiles
 
     private fun isWork(user: UserHandle): Boolean {
         if (user == Process.myUserHandle()) return false

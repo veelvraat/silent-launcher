@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Silent Launcher</string>
-    <string name="change_launcher">Change launcher</string>
     <string name="open_apps">Open the app list</string>
     <string name="search">Search apps</string>
     <string name="tab_personal">Personal</string>
     <string name="tab_work">Work</string>
     <string name="empty">No apps</string>
     <string name="launch_failed">Could not open the app</string>
+    <string name="page_position">Page %1$d of %2$d</string>
+    <string name="remove">Remove</string>
+    <string name="no_room">No room on this page</string>
+    <string name="app_missing">This app is not on this device</string>
 </resources>

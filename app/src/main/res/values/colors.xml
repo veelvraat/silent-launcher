@@ -6,4 +6,5 @@
     <color name="selected">#FF3B6EA8</color>
     <color name="text">#FFFFFFFF</color>
     <color name="hint">#B3FFFFFF</color>
+    <color name="danger">#FFC5403A</color>
 </resources>
