@@ -7,7 +7,12 @@
     <string name="empty">Brak aplikacji</string>
     <string name="launch_failed">Nie udało się uruchomić aplikacji</string>
     <string name="page_position">Ekran %1$d z %2$d</string>
+    <string name="edit_pages">Edytuj ekrany</string>
+    <string name="add_page_start">Dodaj ekran z lewej</string>
+    <string name="add_page_end">Dodaj ekran z prawej</string>
     <string name="remove">Usuń</string>
+    <string name="remove_page">Usuń ekran</string>
+    <string name="remove_page_question">Usunąć ten ekran razem z ikonami i widżetami?</string>
     <string name="no_room">Brak miejsca na tym ekranie</string>
     <string name="app_missing">Tej aplikacji nie ma na tym urządzeniu</string>
 </resources>

@@ -8,6 +8,7 @@ Home screens:
 
 - Long-press an app in the drawer to put it on a page. Drag icons to move them;
   hold them at the edge of the screen to change the page, or drop them at the top to remove them.
+- Long-press the background to edit pages: add them with the + tiles, drag to reorder.
 
 No permissions, no network access. English and Polish; to add a language, translate
 `app/src/main/res/values/strings.xml` into `values-<language>/strings.xml`.

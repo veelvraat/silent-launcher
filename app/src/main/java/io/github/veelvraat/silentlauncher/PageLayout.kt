@@ -107,10 +107,13 @@ class PageLayout(context: Context) : ViewGroup(context) {
     private val View.item get() = (layoutParams as Cells).item
 }
 
-/** Draws a copy of another view, for dragged items. */
+/** Draws another view, scaled to its own width: page previews and dragged items. */
 @SuppressLint("ViewConstructor")
 class SnapshotView(context: Context, private val source: View) : View(context) {
     override fun onDraw(canvas: Canvas) {
+        if (source.width == 0) return
+        val scale = width.toFloat() / source.width
+        canvas.scale(scale, scale)
         source.draw(canvas)
     }
 }
