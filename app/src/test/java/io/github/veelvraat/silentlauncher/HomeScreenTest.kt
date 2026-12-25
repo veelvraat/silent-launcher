@@ -171,6 +171,36 @@ class HomeScreenTest : LauncherTest() {
         assertTrue(drawerVisible)
     }
 
+    @Test fun homeReturnsToTheFirstPageAndBackDoesNot() {
+        startWith(listOf(app("Mapy", 0, 0)), emptyList(), emptyList())
+        fun home() { controller.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); idle() }
+        fun openLastPage() { workspace.showPage(2, animate = false); idle() }
+
+        openLastPage()
+        @Suppress("DEPRECATION") activity.onBackPressed()
+        idle()
+        assertEquals(2, workspace.currentPage)
+        home()
+        assertEquals(0, workspace.currentPage)
+        assertEquals(0, workspace.scrollX)
+
+        openLastPage()
+        openEditor()
+        assertTrue(editorVisible)
+        home()
+        assertFalse(editorVisible)
+        assertEquals(0, workspace.currentPage)
+
+        // From another app.
+        openLastPage()
+        controller.pause().stop()
+        home()
+        controller.restart().start().resume()
+        idle()
+        assertEquals(0, workspace.currentPage)
+        assertEquals(0, workspace.scrollX)
+    }
+
     @Test fun longPressInDrawerAddsAppToPage() {
         addWorkProfile()
         startWith(emptyList())
