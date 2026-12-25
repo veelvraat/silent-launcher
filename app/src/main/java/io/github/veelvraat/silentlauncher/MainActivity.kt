@@ -1,4 +1,4 @@
-package app.prosty.launcher
+package io.github.veelvraat.silentlauncher
 
 import android.annotation.SuppressLint
 import android.app.Activity

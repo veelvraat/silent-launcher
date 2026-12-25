@@ -4,10 +4,10 @@ plugins {
 }
 
 android {
-    namespace = "app.prosty.launcher"
+    namespace = "io.github.veelvraat.silentlauncher"
     compileSdk = 36
     defaultConfig {
-        applicationId = "app.prosty.launcher"
+        applicationId = "io.github.veelvraat.silentlauncher"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
