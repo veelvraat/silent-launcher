@@ -63,7 +63,7 @@ class FakeLauncherApps : ShadowLauncherApps() {
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 33, 36], qualifiers = "w411dp-h891dp-xhdpi", shadows = [FakeLauncherApps::class])
+@Config(sdk = [28, 33, 36], qualifiers = "pl-rPL-w411dp-h891dp-xhdpi", shadows = [FakeLauncherApps::class])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MainActivityTest {
     private val context: Context = RuntimeEnvironment.getApplication()
@@ -219,6 +219,12 @@ class MainActivityTest {
         idle()
         assertEquals(listOf("|", "Arkusze, Praca", "Mapy, Praca", "Poczta, Praca"), rows())
         screenshot("work")
+    }
+
+    @Test @Config(qualifiers = "de-w411dp-h891dp-xhdpi")
+    fun otherLanguagesFallBackToEnglish() {
+        start()
+        assertEquals("Search apps", search.hint)
     }
 
     @Test fun withoutWorkProfileThereIsNoWorkTab() {

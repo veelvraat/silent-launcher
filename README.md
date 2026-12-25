@@ -3,7 +3,8 @@ A very minimalistic and simple launcher for Android
 
 Swipe up on the home screen to open the app drawer: a focused search box, two rows of
 recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically.
-No permissions, no network access.
+No permissions, no network access. English and Polish; to add a language, translate
+`app/src/main/res/values/strings.xml` into `values-<language>/strings.xml`.
 
 ## Build
 
