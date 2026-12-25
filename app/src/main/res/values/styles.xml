@@ -28,6 +28,15 @@
         <item name="android:textColor">@color/text</item>
         <item name="android:textSize">26sp</item>
     </style>
+    <style name="SettingHeader">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingHorizontal">20dp</item>
+        <item name="android:paddingTop">20dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:textColor">?android:attr/colorAccent</item>
+        <item name="android:textSize">14sp</item>
+    </style>
     <style name="SettingRow">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
@@ -36,6 +45,24 @@
         <item name="android:paddingHorizontal">20dp</item>
         <item name="android:textColor">@color/text</item>
         <item name="android:textSize">16sp</item>
+    </style>
+    <style name="SettingAction" parent="SettingRow">
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+    </style>
+    <style name="SettingName">
+        <item name="android:layout_width">120dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="SettingValue" parent="SettingName">
+        <item name="android:layout_width">32dp</item>
+        <item name="android:gravity">end</item>
+    </style>
+    <style name="SettingBar">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_weight">1</item>
     </style>
     <style name="EditorButton">
         <item name="android:layout_width">120dp</item>

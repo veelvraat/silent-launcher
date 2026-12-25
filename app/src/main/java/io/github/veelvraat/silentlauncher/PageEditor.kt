@@ -1,6 +1,7 @@
 package io.github.veelvraat.silentlauncher
 
 import android.app.Activity
+import android.content.Intent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -9,7 +10,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
-/** Overview of all pages: add with the + tiles, reorder by dragging, remove, and add widgets. */
+/** Overview of all pages: add with the + tiles, reorder by dragging, remove, and open settings or widgets. */
 class PageEditor(private val activity: Activity, private val home: HomeScreen) {
     private val root: View = activity.findViewById(R.id.editor)
     private val list: RecyclerView = activity.findViewById(R.id.pages)
@@ -25,6 +26,9 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
         list.adapter = adapter
         ItemTouchHelper(DragPages()).attachToRecyclerView(list)
         activity.findViewById<View>(R.id.add_widget).setOnClickListener { home.widgets.pick() }
+        activity.findViewById<View>(R.id.open_settings).setOnClickListener {
+            activity.startActivity(Intent(activity, SettingsActivity::class.java))
+        }
         root.setOnClickListener { close() }
     }
 
