@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 class DrawerAdapter(
     private val columns: Int,
     private val onLaunch: (AppEntry) -> Unit,
+    private val onLongPress: (AppEntry) -> Unit,
     private val onTab: (work: Boolean) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private class Holder(view: View) : RecyclerView.ViewHolder(view)
@@ -56,6 +57,7 @@ class DrawerAdapter(
         view.contentDescription =
             if (app.isWork) "${app.label}, ${view.context.getString(R.string.tab_work)}" else app.label
         view.setOnClickListener { onLaunch(app) }
+        view.setOnLongClickListener { onLongPress(app); true }
     }
 
     private fun bindTab(tab: View, work: Boolean) {
