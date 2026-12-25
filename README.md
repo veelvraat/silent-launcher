@@ -10,7 +10,7 @@ Home screens:
 - Long-press an app in the drawer to put it on a page. Drag icons and widgets to move them;
   hold them at the edge of the screen to change the page, or drop them at the top to remove them.
 - Long-press the background to edit pages: add them with the + tiles, drag to reorder,
-  add widgets and open the settings. Long-press a widget and let go to resize it.
+  add widgets, change the wallpaper and open the settings. Long-press a widget and let go to resize it.
 - Swipe right from the first page to see your notifications. Tap one to open it, double-tap to dismiss it. The button next to each one opens the
   app's notification settings, or marks the app as important (shown first) or unimportant (not shown).
   App icons on pages show the number of notifications. The settings list all marked apps.

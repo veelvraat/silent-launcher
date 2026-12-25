@@ -369,6 +369,16 @@ class HomeScreenTest : LauncherTest() {
         assertEquals(listOf(1, 1, 2, 2), listOf(widget.x, widget.y, widget.w, widget.h))
     }
 
+    @Test fun wallpaperIsChosenFromTheEditor() {
+        startWith(emptyList())
+        openEditor()
+        activity.findViewById<View>(R.id.change_wallpaper).performClick()
+        val chooser = shadowOf(activity).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        @Suppress("DEPRECATION")
+        assertEquals(Intent.ACTION_SET_WALLPAPER, chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!.action)
+    }
+
     @Test fun lockedLayoutCannotBeChanged() {
         val before = LauncherConfig(locked = true, pages = listOf(Page(listOf(app("Mapy", 0, 0))), Page()))
         store.save(before)

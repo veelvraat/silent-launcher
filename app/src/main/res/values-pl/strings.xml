@@ -15,6 +15,7 @@
     <string name="remove_page">Usuń ekran</string>
     <string name="remove_page_question">Usunąć ten ekran razem z ikonami i widżetami?</string>
     <string name="remove_page_everywhere_question">Usunąć ten ekran razem z ikonami i widżetami? Zniknie też z układów innych rozmiarów wyświetlacza, gdzie nie jest pusty.</string>
+    <string name="wallpaper">Tapeta</string>
     <string name="widgets">Widżety</string>
     <string name="settings">Ustawienia</string>
     <string name="no_widgets">Brak widżetów</string>
