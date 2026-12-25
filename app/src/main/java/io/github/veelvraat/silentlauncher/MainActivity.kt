@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private var downX = 0f
     private var downY = 0f
     private var swipeAllowed = false
+    private var swipeDone = false
 
     private val reloadTask = Runnable {
         loader.execute {
@@ -140,29 +141,38 @@ class MainActivity : Activity() {
     @Deprecated("Needed on Android 12 and older")
     override fun onBackPressed() = closeDrawer()
 
-    /** Swipe up opens the drawer; swipe down closes it when its list is at the top. */
+    /**
+     * Swipe up opens the drawer from anywhere on the home screen, as soon as the finger has moved a little.
+     * Swipe down closes it when its list is at the top, but only on release, so that scrolling does not close it.
+     */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val up = downY - event.y
+        val density = resources.displayMetrics.density
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 downY = event.y
                 swipeAllowed = !drawerOpen || !list.canScrollVertically(-1)
+                swipeDone = false
             }
             MotionEvent.ACTION_POINTER_DOWN -> swipeAllowed = false
-            MotionEvent.ACTION_UP -> {
-                val dy = event.y - downY
-                val isSwipe = swipeAllowed && abs(dy) > 64 * resources.displayMetrics.density &&
-                    abs(dy) > abs(event.x - downX)
-                if (isSwipe && (dy < 0) != drawerOpen) {
-                    // The views below must not treat the end of the swipe as a tap.
-                    event.action = MotionEvent.ACTION_CANCEL
-                    super.dispatchTouchEvent(event)
-                    if (drawerOpen) closeDrawer() else openDrawer()
-                    return true
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (swipeAllowed && !swipeDone) {
+                val vertical = abs(up) > abs(event.x - downX)
+                val released = event.actionMasked == MotionEvent.ACTION_UP
+                val open = !drawerOpen && up > OPEN_DISTANCE_DP * density
+                val close = drawerOpen && released && -up > CLOSE_DISTANCE_DP * density
+                if (vertical && (open || close)) {
+                    swipeDone = true
+                    // The views below must not treat the swipe as a tap.
+                    val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    if (open) openDrawer() else closeDrawer()
                 }
             }
         }
-        return super.dispatchTouchEvent(event)
+        // The rest of a finished swipe must not scroll or tap the drawer that just opened.
+        return swipeDone || super.dispatchTouchEvent(event)
     }
 
     private fun openDrawer() {
@@ -273,5 +283,10 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         else window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+    }
+
+    private companion object {
+        const val OPEN_DISTANCE_DP = 24
+        const val CLOSE_DISTANCE_DP = 64
     }
 }

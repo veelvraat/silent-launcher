@@ -153,12 +153,38 @@ class MainActivityTest {
         start()
         screenshot("home")
         assertFalse(drawerVisible)
-        swipe(1200f, 1150f) // Too short.
+        swipe(1200f, 1160f) // Too short.
         swipe(1200f, 1100f, toX = 50f) // Sideways.
         assertFalse(drawerVisible)
         swipe(1200f, 700f)
         assertTrue(drawerVisible)
         assertTrue(search.isFocused)
+    }
+
+    @Test fun shortSwipeUpOpensDrawerFromAnyHeight() {
+        start()
+        // The window is 1782 px high; 891 is the middle, where the button is.
+        for (fromY in listOf(120f, 300f, 600f, 891f, 1300f, 1700f)) {
+            swipe(fromY, fromY - 60)
+            assertTrue("from $fromY", drawerVisible)
+            controller.newIntent(Intent(Intent.ACTION_MAIN))
+            idle()
+            assertFalse(drawerVisible)
+        }
+        assertEquals(null, shadowOf(activity).nextStartedActivity)
+    }
+
+    @Test fun drawerOpensBeforeTheFingerIsLifted() {
+        start()
+        fun send(action: Int, y: Float) = activity.dispatchTouchEvent(MotionEvent.obtain(0, 0, action, 400f, y, 0))
+        send(MotionEvent.ACTION_DOWN, 300f)
+        send(MotionEvent.ACTION_MOVE, 230f)
+        assertTrue(drawerVisible)
+        // Moving back down in the same gesture must not close it again.
+        send(MotionEvent.ACTION_UP, 600f)
+        idle()
+        assertTrue(drawerVisible)
+        assertEquals(emptyList<Any>(), launcherApps.started)
     }
 
     @Test fun swipeDownBackAndHomeCloseDrawer() {
