@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+
+    <FrameLayout android:id="@+id/home" android:layout_width="match_parent" android:layout_height="match_parent">
+        <Button android:id="@+id/change_launcher" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_gravity="center"
+            android:text="@string/change_launcher" />
+    </FrameLayout>
+
+    <LinearLayout android:id="@+id/drawer" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@color/drawer" android:clickable="true" android:focusable="false"
+        android:orientation="vertical" android:visibility="invisible">
+
+        <EditText android:id="@+id/search" android:layout_width="match_parent" android:layout_height="48dp"
+            android:layout_marginHorizontal="16dp" android:layout_marginVertical="12dp"
+            android:background="@drawable/pill" android:hint="@string/search"
+            android:imeOptions="actionGo|flagNoExtractUi" android:importantForAutofill="no"
+            android:inputType="textNoSuggestions" android:paddingHorizontal="20dp"
+            android:textColor="@color/text" android:textColorHint="@color/hint" android:textSize="16sp" />
+
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/list"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:clipToPadding="false" android:paddingHorizontal="8dp" />
+            <TextView android:id="@+id/empty" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_gravity="center_horizontal"
+                android:layout_marginTop="32dp" android:text="@string/empty" android:textColor="@color/hint"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

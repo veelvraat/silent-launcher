@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="icon_bg">#FF1A3A5C</color>
+    <color name="drawer">#E6101418</color>
+    <color name="surface">#33FFFFFF</color>
+    <color name="selected">#FF3B6EA8</color>
+    <color name="text">#FFFFFFFF</color>
+    <color name="hint">#B3FFFFFF</color>
 </resources>
