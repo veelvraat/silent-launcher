@@ -1,0 +1,415 @@
+package io.github.veelvraat.silentlauncher
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.Color
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+/** The home screen pages: shows them, and handles dragging, resizing and editing. */
+class HomeScreen(private val activity: Activity, private val store: ConfigStore, private val host: Host) {
+    interface Host {
+        val appList: AppList?
+        fun launch(app: AppEntry)
+
+        /** Sends the rest of the current touch gesture to the handler instead of the views. */
+        fun captureGesture(handler: (MotionEvent) -> Unit)
+    }
+
+    val widgets = Widgets(activity, this)
+    val workspace: Workspace = activity.findViewById(R.id.workspace)
+    var config = store.load().normalized()
+        private set
+
+    private val layer: FrameLayout = activity.findViewById(R.id.drag_layer)
+    private val indicator: PageIndicator = activity.findViewById(R.id.indicator)
+    private val removeZone: TextView = activity.findViewById(R.id.remove_zone)
+    private val resizeFrame: ResizeFrame = activity.findViewById(R.id.resize_frame)
+    private val editor = PageEditor(activity, this)
+    private val density = activity.resources.displayMetrics.density
+    private var started = false
+    private var drag: Drag? = null
+
+    val isBusy get() = editor.isOpen || resizeFrame.visibility == View.VISIBLE || drag != null || workspace.isScrolling
+
+    init {
+        workspace.onPageChanged = ::showIndicator
+        workspace.onLongPress = ::onLongPress
+        render()
+    }
+
+    fun onStart() {
+        started = true
+        widgets.startListening()
+        // The settings screen may have changed the file.
+        val stored = store.load().normalized()
+        if (stored != config) {
+            config = stored
+            store.save(config)
+            render()
+        }
+        widgets.deleteUnused(config)
+    }
+
+    fun onStop() {
+        started = false
+        cancelModes()
+        widgets.stopListening()
+    }
+
+    /** Returns true when there was something to close. */
+    fun cancelModes(): Boolean {
+        val wasBusy = editor.isOpen || resizeFrame.visibility == View.VISIBLE
+        drag?.finish(commit = false)
+        resizeFrame.hide()
+        editor.close()
+        return wasBusy
+    }
+
+    fun update(change: (LauncherConfig) -> LauncherConfig) {
+        // While stopped, the settings screen may have written newer values.
+        val base = if (started) config else store.load().normalized()
+        val changed = change(base)
+        if (changed == config) return
+        config = changed
+        store.save(changed)
+        render()
+    }
+
+    fun showPage(index: Int, animate: Boolean = true) = workspace.showPage(index, animate)
+
+    fun openEditor() {
+        resizeFrame.hide()
+        editor.open()
+    }
+
+    /** Rebuilds the pages. Widget views are kept, so they do not flicker or lose their state. */
+    fun render() {
+        while (workspace.childCount > config.pages.size) workspace.removeViewAt(workspace.childCount - 1)
+        while (workspace.childCount < config.pages.size) workspace.addView(PageLayout(activity))
+        for (i in config.pages.indices) workspace.page(i).removeAllViews()
+        config.pages.forEachIndexed { i, page ->
+            val layout = workspace.page(i)
+            layout.configure(config)
+            for (item in page.items) {
+                val view = when (item) {
+                    is AppItem -> iconView(item)
+                    is WidgetItem -> widgets.viewFor(item) ?: missingWidgetView(i, item)
+                }
+                layout.addView(view, PageLayout.Cells(item))
+            }
+        }
+        drag?.hideSource()
+        widgets.forgetViewsExcept(config)
+        if (workspace.currentPage >= config.pages.size) workspace.showPage(config.pages.size - 1, animate = false)
+        showIndicator()
+    }
+
+    private fun showIndicator() = indicator.show(config.pages.size, workspace.currentPage)
+
+    private fun itemView(label: String): View {
+        val view = LayoutInflater.from(activity).inflate(R.layout.item_app, workspace, false)
+        (view as LinearLayout).gravity = Gravity.CENTER
+        view.setPadding(0, 0, 0, 0)
+        view.contentDescription = label
+        view.findViewById<TextView>(R.id.label).apply {
+            text = label
+            visibility = if (config.showLabels) View.VISIBLE else View.GONE
+            setShadowLayer(4 * density, 0f, density, Color.BLACK)
+        }
+        return view
+    }
+
+    private fun iconView(item: AppItem): View {
+        val apps = host.appList
+        val app = apps?.byId?.get(item.app)
+        val view = itemView(app?.label ?: item.label)
+        val icon = view.findViewById<ImageView>(R.id.icon)
+        if (app != null) {
+            if (app.isWork) view.contentDescription = "${app.label}, ${activity.getString(R.string.tab_work)}"
+            icon.setImageDrawable(app.icon)
+            view.setOnClickListener { host.launch(app) }
+        } else if (apps != null) {
+            icon.setImageDrawable(activity.packageManager.defaultActivityIcon)
+            view.alpha = 0.5f
+            view.setOnClickListener { activity.toast(R.string.app_missing) }
+        }
+        return view
+    }
+
+    private fun missingWidgetView(page: Int, item: WidgetItem): View =
+        TextView(activity).apply {
+            setText(R.string.widget_missing)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.panel)
+            setOnClickListener { widgets.reconnect(page, item) }
+        }
+
+    fun removePackage(packageName: String, profile: String) = update { config ->
+        config.copy(pages = config.pages.map { page ->
+            Page(page.items.filterNot {
+                val id = when (it) { is AppItem -> it.app; is WidgetItem -> it.provider }
+                id.profile == profile && id.component.substringBefore('/') == packageName
+            })
+        })
+    }
+
+    // Dragging
+
+    private fun onLongPress(x: Float, y: Float) {
+        val pageIndex = workspace.currentPage
+        val page = workspace.current()
+        val view = page.childAt(x, y)
+        workspace.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (view == null) {
+            host.captureGesture {}
+            openEditor()
+            return
+        }
+        val item = (view.layoutParams as PageLayout.Cells).item
+        val origin = page.windowPosition()
+        startDrag(item, pageIndex, view, origin[0] + x, origin[1] + y)
+    }
+
+    /** Starts dragging an app from the drawer to the current page. */
+    fun startDragNew(app: AppEntry, x: Float, y: Float) =
+        startDrag(AppItem(app.id, app.label), null, null, x, y)
+
+    private fun startDrag(item: HomeItem, fromPage: Int?, source: View?, x: Float, y: Float) {
+        drag?.finish(commit = false)
+        val current = Drag(item, fromPage, source, x, y)
+        drag = current
+        host.captureGesture { event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> current.moveTo(event.x, event.y)
+                MotionEvent.ACTION_UP -> { current.moveTo(event.x, event.y); current.finish(commit = true) }
+                MotionEvent.ACTION_CANCEL -> current.finish(commit = false)
+            }
+        }
+    }
+
+    private inner class Drag(
+        private val item: HomeItem,
+        private val fromPage: Int?,
+        private val source: View?,
+        private val startX: Float,
+        private val startY: Float,
+    ) {
+        private val shadow: View
+        private val grabX: Float
+        private val grabY: Float
+        private var moved = fromPage == null
+        private var overRemove = false
+        private var target: HomeItem? = null
+        private var edge = 0
+        private val turnPage = object : Runnable {
+            override fun run() {
+                val next = workspace.currentPage + edge
+                if (next !in config.pages.indices) return
+                workspace.current().showTarget(null)
+                target = null
+                showPage(next)
+                layer.postDelayed(this, EDGE_REPEAT_MS)
+            }
+        }
+
+        init {
+            val page = workspace.current()
+            val width = (page.cellWidth * item.w).roundToInt()
+            val height = (page.cellHeight * item.h).roundToInt()
+            // An icon gets its own picture, because its view may be reused or removed during the drag.
+            val picture = if (item is AppItem || source == null) {
+                iconView(item as AppItem).also { page.measureItem(it, width, height); it.layout(0, 0, width, height) }
+            } else source
+            shadow = SnapshotView(activity, picture)
+            layer.addView(shadow, FrameLayout.LayoutParams(width, height))
+            if (source != null) {
+                val position = source.windowPosition()
+                grabX = startX - position[0]
+                grabY = startY - position[1]
+            } else {
+                grabX = width / 2f
+                grabY = height / 2f
+            }
+            source?.visibility = View.INVISIBLE
+            shadow.alpha = 0.85f
+            position(startX, startY)
+        }
+
+        private fun position(x: Float, y: Float) {
+            val origin = layer.windowPosition()
+            shadow.translationX = x - grabX - origin[0]
+            shadow.translationY = y - grabY - origin[1]
+        }
+
+        /** The pages can be rebuilt during a drag, for example when an app was updated. */
+        fun hideSource() {
+            if (fromPage != null && fromPage < workspace.childCount) {
+                workspace.page(fromPage).childFor(item)?.visibility = View.INVISIBLE
+            }
+        }
+
+        fun moveTo(x: Float, y: Float) {
+            if (drag !== this) return
+            position(x, y)
+            if (!moved) {
+                val slop = ViewConfiguration.get(activity).scaledTouchSlop
+                if (hypot(x - startX, y - startY) <= slop) return
+                moved = true
+            }
+            removeZone.visibility = View.VISIBLE
+            overRemove = y < removeZone.windowPosition()[1] + removeZone.height && removeZone.height > 0
+            removeZone.isSelected = overRemove
+            followEdge(x)
+            aim(x, y)
+        }
+
+        private fun followEdge(x: Float) {
+            val left = layer.windowPosition()[0]
+            val now = when {
+                overRemove -> 0
+                x < left + EDGE_DP * density -> -1
+                x > left + layer.width - EDGE_DP * density -> 1
+                else -> 0
+            }
+            if (now == edge) return
+            edge = now
+            layer.removeCallbacks(turnPage)
+            if (edge != 0) layer.postDelayed(turnPage, EDGE_DELAY_MS)
+        }
+
+        private fun aim(x: Float, y: Float) {
+            val page = workspace.current()
+            val wanted = if (overRemove) null else {
+                val origin = workspace.windowPosition()
+                item.moved(
+                    ((x - grabX - origin[0]) / page.cellWidth).roundToInt().coerceIn(0, config.columns - item.w),
+                    ((y - grabY - origin[1]) / page.cellHeight).roundToInt().coerceIn(0, config.rows - item.h),
+                )
+            }
+            if (wanted == target) return
+            target = wanted?.takeIf { config.place(othersOn(workspace.currentPage), it) != null }
+            page.showTarget(target)
+        }
+
+        /** What stays on the page while this item is in the air. */
+        private fun othersOn(page: Int) =
+            config.pages[page].items.let { if (page == fromPage) it - item else it }
+
+        fun finish(commit: Boolean) {
+            if (drag !== this) return
+            drag = null
+            layer.removeCallbacks(turnPage)
+            layer.removeView(shadow)
+            removeZone.visibility = View.INVISIBLE
+            source?.visibility = View.VISIBLE
+            for (i in 0 until workspace.childCount) {
+                workspace.page(i).showTarget(null)
+                workspace.page(i).childFor(item)?.takeIf { i == fromPage }?.visibility = View.VISIBLE
+            }
+            if (!commit) return
+            val place = target
+            when {
+                !moved -> if (item is WidgetItem) startResize(item)
+                overRemove -> if (fromPage != null) {
+                    update { it.withPage(fromPage, it.pages[fromPage].items - item) }
+                    if (item is WidgetItem) widgets.delete(item.widgetId)
+                }
+                place != null -> drop(place)
+                fromPage == null -> activity.toast(R.string.no_room)
+            }
+        }
+
+        private fun drop(place: HomeItem) {
+            val page = workspace.currentPage
+            update { config ->
+                val lifted = if (fromPage == null) config
+                else config.withPage(fromPage, config.pages[fromPage].items - item)
+                lifted.place(lifted.pages[page].items, place)?.let { lifted.withPage(page, it) } ?: config
+            }
+        }
+    }
+
+    // Resizing
+
+    /** Shows handles around a widget on the current page. */
+    fun startResize(widget: WidgetItem) {
+        val index = workspace.currentPage
+        var item = widget
+        val page = workspace.page(index)
+        fun bounds() = page.boundsOf(item).apply {
+            val origin = workspace.windowPosition()
+            offset(origin[0].toFloat(), origin[1].toFloat())
+        }
+        resizeFrame.show(bounds()) { edges ->
+            // The edges the user dragged to, snapped to cells.
+            val origin = workspace.windowPosition()
+            val left = ((edges.left - origin[0]) / page.cellWidth).roundToInt().coerceIn(0, config.columns - 1)
+            val top = ((edges.top - origin[1]) / page.cellHeight).roundToInt().coerceIn(0, config.rows - 1)
+            val right = ((edges.right - origin[0]) / page.cellWidth).roundToInt().coerceIn(left + 1, config.columns)
+            val bottom = ((edges.bottom - origin[1]) / page.cellHeight).roundToInt().coerceIn(top + 1, config.rows)
+            val resized = item.moved(left, top, right - left, bottom - top) as WidgetItem
+            val others = config.pages[index].items - item
+            if (resized != item && others.none(resized::overlaps)) {
+                update { it.withPage(index, others + resized) }
+                item = resized
+            }
+            bounds()
+        }
+    }
+
+    // Pages
+
+    fun addPage(atStart: Boolean) {
+        val current = workspace.currentPage
+        update { it.copy(pages = if (atStart) listOf(Page()) + it.pages else it.pages + Page()) }
+        // Keep showing the same page as before.
+        if (atStart) showPage(current + 1, animate = false)
+    }
+
+    fun reorderPages(order: List<Int>) {
+        val current = workspace.currentPage
+        update { config -> config.copy(pages = order.map(config.pages::get)) }
+        showPage(order.indexOf(current), animate = false)
+    }
+
+    fun removePage(index: Int, onRemoved: () -> Unit) {
+        if (config.pages.size < 2) return
+        fun remove() {
+            val current = workspace.currentPage
+            update { it.copy(pages = it.pages.filterIndexed { i, _ -> i != index }) }
+            widgets.deleteUnused(config)
+            if (index < current) showPage(current - 1, animate = false)
+            onRemoved()
+        }
+        if (config.pages[index].items.isEmpty()) return remove()
+        AlertDialog.Builder(activity)
+            .setMessage(R.string.remove_page_question)
+            .setPositiveButton(R.string.remove) { _, _ -> remove() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private companion object {
+        const val EDGE_DP = 28
+        const val EDGE_DELAY_MS = 500L
+        const val EDGE_REPEAT_MS = 900L
+    }
+}
+
+fun View.windowPosition() = IntArray(2).also(::getLocationInWindow)
+
+fun Activity.toast(text: Int) =
+    Toast.makeText(this, text, Toast.LENGTH_LONG).show()

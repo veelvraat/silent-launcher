@@ -3,6 +3,15 @@ A very minimalistic and simple launcher for Android
 
 Swipe up on the home screen to open the app drawer: a focused search box, two rows of
 recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically.
+
+Home screens:
+
+- Long-press an app in the drawer to put it on a page. Drag icons and widgets to move them;
+  hold them at the edge of the screen to change the page, or drop them at the top to remove them.
+- Long-press the background to edit pages: add them with the + tiles, drag to reorder,
+  add widgets and open the settings. Long-press a widget and let go to resize it.
+- The settings change the grid, icon labels and icon size, and export or import everything as JSON.
+
 No permissions, no network access. English and Polish; to add a language, translate
 `app/src/main/res/values/strings.xml` into `values-<language>/strings.xml`.
 
