@@ -24,6 +24,8 @@
     <string name="grid">Siatka ekranów</string>
     <string name="columns">Kolumny</string>
     <string name="rows">Wiersze</string>
+    <string name="lock_layout">Zablokuj układ</string>
+    <string name="layout_locked">Układ jest zablokowany. Możesz go odblokować w ustawieniach.</string>
     <string name="icons">Ikony na ekranach</string>
     <string name="show_labels">Pokazuj podpisy</string>
     <string name="icon_size">Rozmiar ikon</string>

@@ -237,6 +237,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     /** Long press in the drawer: the app follows the finger to the home screen. */
     private fun dragFromDrawer(app: AppEntry) {
         list.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (homeScreen.config.locked) return toast(R.string.layout_locked)
         val x = lastX
         val y = lastY
         closeDrawer()

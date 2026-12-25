@@ -42,6 +42,8 @@ data class LauncherConfig(
     val showLabels: Boolean = true,
     val iconSize: Int = 48,
     val pages: List<Page> = listOf(Page()),
+    /** Pages cannot be edited, only used. */
+    val locked: Boolean = false,
 ) {
     val widgets get() = pages.flatMap { it.items }.filterIsInstance<WidgetItem>()
 
@@ -116,7 +118,7 @@ data class LauncherConfig(
         .put("version", VERSION)
         .put(
             "settings", JSONObject().put("columns", columns).put("rows", rows)
-                .put("showLabels", showLabels).put("iconSize", iconSize)
+                .put("showLabels", showLabels).put("iconSize", iconSize).put("locked", locked)
         )
         .put("pages", JSONArray(pages.map { page ->
             JSONObject().put("items", JSONArray(page.items.map { item ->
@@ -152,6 +154,7 @@ data class LauncherConfig(
                 rows = settings.optInt("rows", defaults.rows).coerceIn(ROWS),
                 showLabels = settings.optBoolean("showLabels", defaults.showLabels),
                 iconSize = settings.optInt("iconSize", defaults.iconSize).coerceIn(ICON_SIZES),
+                locked = settings.optBoolean("locked", defaults.locked),
                 pages = json.getJSONArray("pages").objects().map { page ->
                     Page(page.getJSONArray("items").objects().mapNotNull(::itemFromJson))
                 },
