@@ -12,12 +12,15 @@ import android.os.UserHandle
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
@@ -328,5 +331,23 @@ class HomeScreenTest : LauncherTest() {
         val widget = config.widgets.single()
         assertTrue(widget.widgetId != 0)
         assertEquals(listOf(1, 1, 2, 2), listOf(widget.x, widget.y, widget.w, widget.h))
+    }
+
+    // Settings
+
+    @Test fun settingsChangeTheHomeScreen() {
+        startWith(listOf(app("Mapy", 3, 5)))
+        controller.pause().stop()
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        settings.findViewById<SeekBar>(R.id.columns).progress = 0
+        settings.findViewById<SeekBar>(R.id.rows).progress = 6
+        settings.findViewById<SeekBar>(R.id.icon_size).progress = 20
+        settings.findViewById<Switch>(R.id.show_labels).isChecked = false
+        controller.restart().start().resume()
+        idle()
+        assertEquals(LauncherConfig(3, 10, false, 52, listOf(Page(listOf(app("Mapy", 2, 5))))), config)
+        val icon = workspace.current().getChildAt(0)
+        assertEquals(View.GONE, icon.findViewById<View>(R.id.label).visibility)
+        assertEquals(104, icon.findViewById<View>(R.id.icon).width) // 52 dp at 2x.
     }
 }

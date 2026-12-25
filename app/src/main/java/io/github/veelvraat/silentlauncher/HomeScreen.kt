@@ -38,6 +38,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     private val resizeFrame: ResizeFrame = activity.findViewById(R.id.resize_frame)
     private val editor = PageEditor(activity, this)
     private val density = activity.resources.displayMetrics.density
+    private var started = false
     private var drag: Drag? = null
 
     val isBusy get() = editor.isOpen || resizeFrame.visibility == View.VISIBLE || drag != null || workspace.isScrolling
@@ -49,11 +50,20 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     }
 
     fun onStart() {
+        started = true
         widgets.startListening()
+        // The settings screen may have changed the file.
+        val stored = store.load().normalized()
+        if (stored != config) {
+            config = stored
+            store.save(config)
+            render()
+        }
         widgets.deleteUnused(config)
     }
 
     fun onStop() {
+        started = false
         cancelModes()
         widgets.stopListening()
     }
@@ -68,7 +78,9 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     }
 
     fun update(change: (LauncherConfig) -> LauncherConfig) {
-        val changed = change(config)
+        // While stopped, the settings screen may have written newer values.
+        val base = if (started) config else store.load().normalized()
+        val changed = change(base)
         if (changed == config) return
         config = changed
         store.save(changed)

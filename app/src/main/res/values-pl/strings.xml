@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="change_launcher">Zmień launcher</string>
     <string name="open_apps">Otwórz listę aplikacji</string>
     <string name="search">Szukaj aplikacji</string>
     <string name="tab_personal">Prywatne</string>
@@ -14,9 +15,17 @@
     <string name="remove_page">Usuń ekran</string>
     <string name="remove_page_question">Usunąć ten ekran razem z ikonami i widżetami?</string>
     <string name="widgets">Widżety</string>
+    <string name="settings">Ustawienia</string>
     <string name="no_widgets">Brak widżetów</string>
     <string name="no_room">Brak miejsca na tym ekranie</string>
     <string name="app_missing">Tej aplikacji nie ma na tym urządzeniu</string>
     <string name="widget_missing">Dotknij, aby podłączyć widżet</string>
     <string name="widget_unavailable">Ten widżet jest niedostępny</string>
+    <string name="grid">Siatka ekranów</string>
+    <string name="columns">Kolumny</string>
+    <string name="rows">Wiersze</string>
+    <string name="icons">Ikony na ekranach</string>
+    <string name="show_labels">Pokazuj podpisy</string>
+    <string name="icon_size">Rozmiar ikon</string>
+    <string name="system">System</string>
 </resources>

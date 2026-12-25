@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView style="@style/ScreenTitle" android:text="@string/settings" />
+
+        <TextView style="@style/SettingHeader" android:text="@string/grid" />
+        <LinearLayout style="@style/SettingRow" android:orientation="horizontal">
+            <TextView style="@style/SettingName" android:labelFor="@+id/columns" android:text="@string/columns" />
+            <SeekBar android:id="@+id/columns" style="@style/SettingBar" />
+            <TextView android:id="@+id/columns_value" style="@style/SettingValue" />
+        </LinearLayout>
+        <LinearLayout style="@style/SettingRow" android:orientation="horizontal">
+            <TextView style="@style/SettingName" android:labelFor="@+id/rows" android:text="@string/rows" />
+            <SeekBar android:id="@+id/rows" style="@style/SettingBar" />
+            <TextView android:id="@+id/rows_value" style="@style/SettingValue" />
+        </LinearLayout>
+
+        <TextView style="@style/SettingHeader" android:text="@string/icons" />
+        <Switch android:id="@+id/show_labels" style="@style/SettingRow" android:text="@string/show_labels" />
+        <LinearLayout style="@style/SettingRow" android:orientation="horizontal">
+            <TextView style="@style/SettingName" android:labelFor="@+id/icon_size" android:text="@string/icon_size" />
+            <SeekBar android:id="@+id/icon_size" style="@style/SettingBar" />
+            <TextView android:id="@+id/icon_size_value" style="@style/SettingValue" />
+        </LinearLayout>
+
+        <TextView style="@style/SettingHeader" android:text="@string/system" />
+        <TextView android:id="@+id/change_launcher" style="@style/SettingAction" android:text="@string/change_launcher" />
+    </LinearLayout>
+</ScrollView>
