@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -37,6 +38,9 @@ class SettingsActivity : Activity() {
         findViewById<View>(R.id.change_launcher).setOnClickListener {
             start(Intent(Settings.ACTION_HOME_SETTINGS), null)
         }
+        findViewById<TextView>(R.id.layout_scope).text =
+            getString(R.string.layout_scope, store.screen.width, store.screen.height)
+        findViewById<View>(R.id.reset_layout).setOnClickListener { confirmReset() }
         findViewById<View>(R.id.export_settings).setOnClickListener {
             start(
                 Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -55,6 +59,12 @@ class SettingsActivity : Activity() {
         super.onStart()
         config = store.load()
         showValues()
+    }
+
+    /** The system does not always recreate the activity for a new size, but the layout depends on it. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!currentScreen().matches(store.screen)) recreate()
     }
 
     override fun onDestroy() {
@@ -91,6 +101,26 @@ class SettingsActivity : Activity() {
     /** A new grid can move items, so it cannot be changed while the layout is locked. */
     private fun enableGrid() {
         for (bar in listOf(R.id.columns, R.id.rows)) findViewById<SeekBar>(bar).isEnabled = !config.locked
+        showReset()
+    }
+
+    /** Only when there is a layout of another screen to start from. */
+    private fun showReset() {
+        val layouts = store.layouts()
+        findViewById<View>(R.id.reset_layout).visibility =
+            if (!config.locked && layouts.isSaved(store.screen) && layouts.saved.size > 1) View.VISIBLE else View.GONE
+    }
+
+    private fun confirmReset() {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.reset_layout_question)
+            .setPositiveButton(R.string.import_replace) { _, _ ->
+                store.update { it.without(store.screen) }
+                config = store.load()
+                showValues()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun slider(bar: Int, value: Int, range: IntRange, current: Int, change: LauncherConfig.(Int) -> LauncherConfig) {
@@ -115,6 +145,7 @@ class SettingsActivity : Activity() {
     private fun save(changed: LauncherConfig) {
         config = changed
         store.save(changed)
+        showReset()
     }
 
     @Deprecated("The replacement needs AndroidX")
@@ -128,7 +159,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun export(uri: Uri) {
-        val json = config.normalized().toJson(withWidgetIds = false)
+        val json = store.layouts().normalized().toJson(withWidgetIds = false)
         files.execute {
             val done = try {
                 contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) } != null
@@ -146,7 +177,7 @@ class SettingsActivity : Activity() {
             contentResolver.openInputStream(uri)?.use { input ->
                 // Not one of our files if it is bigger; stops before it fills the memory.
                 val bytes = input.readAtMost(MAX_IMPORT_BYTES + 1)
-                if (bytes.size > MAX_IMPORT_BYTES) null else LauncherConfig.fromJson(bytes.decodeToString()).normalized()
+                if (bytes.size > MAX_IMPORT_BYTES) null else Layouts.fromJson(bytes.decodeToString()).normalized()
             }
         } catch (_: IOException) {
             null
@@ -172,11 +203,12 @@ class SettingsActivity : Activity() {
         return out.toByteArray()
     }
 
-    private fun confirmImport(imported: LauncherConfig) {
+    private fun confirmImport(imported: Layouts) {
         AlertDialog.Builder(this)
             .setMessage(R.string.import_question)
             .setPositiveButton(R.string.import_replace) { _, _ ->
-                save(imported.reusingWidgets(config))
+                store.update { imported.claimed(store.screen).reusingWidgets(it) }
+                config = store.load()
                 showValues()
                 toast(R.string.import_done)
             }

@@ -14,6 +14,9 @@ Home screens:
 - Swipe right from the first page to see your notifications. The button next to each one opens the
   app's notification settings, or marks the app as important (shown first) or unimportant (not shown).
   App icons on pages show the number of notifications. The settings list all marked apps.
+- Every screen size and orientation has its own grid, icons and widgets, so a foldable can look different
+  when it is unfolded, and again when it is turned. A new screen shows a copy of the most similar one until you
+  change something on it. The number and order of pages, the lock and the marked apps are the same everywhere.
 - The settings lock the layout, change the grid, icon labels and icon size, and export or import everything as JSON.
 
 No network access. The only permission is the optional notification access, and notifications are kept

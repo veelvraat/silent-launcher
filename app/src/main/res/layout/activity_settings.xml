@@ -6,6 +6,7 @@
         <TextView style="@style/ScreenTitle" android:text="@string/settings" />
 
         <TextView style="@style/SettingHeader" android:text="@string/grid" />
+        <TextView android:id="@+id/layout_scope" style="@style/SettingRow" />
         <LinearLayout style="@style/SettingRow" android:orientation="horizontal">
             <TextView style="@style/SettingName" android:labelFor="@+id/columns" android:text="@string/columns" />
             <SeekBar android:id="@+id/columns" style="@style/SettingBar" />
@@ -17,6 +18,7 @@
             <TextView android:id="@+id/rows_value" style="@style/SettingValue" />
         </LinearLayout>
 
+        <TextView android:id="@+id/reset_layout" style="@style/SettingAction" android:text="@string/reset_layout" />
         <Switch android:id="@+id/lock_layout" style="@style/SettingRow" android:text="@string/lock_layout" />
 
         <TextView style="@style/SettingHeader" android:text="@string/icons" />

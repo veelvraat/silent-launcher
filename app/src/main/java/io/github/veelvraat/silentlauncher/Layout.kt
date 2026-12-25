@@ -1,7 +1,6 @@
 package io.github.veelvraat.silentlauncher
 
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 
 /** An app or widget provider. The profile is a name, not a device-specific number, so it survives export. */
@@ -34,7 +33,7 @@ data class AppItem(val app: AppId, val label: String, override val x: Int = 0, o
     override fun moved(x: Int, y: Int, w: Int, h: Int) = copy(x = x, y = y)
 }
 
-/** widgetId 0 means that the widget is not connected on this device yet. */
+/** Without a positive widgetId, the widget is not connected on this device yet. Copies on other screens have the same id. */
 data class WidgetItem(
     val provider: AppId, val widgetId: Int,
     override val x: Int, override val y: Int, override val w: Int, override val h: Int,
@@ -44,6 +43,7 @@ data class WidgetItem(
 
 data class Page(val items: List<HomeItem> = emptyList())
 
+/** What one screen shows. [Layouts] keeps one for each screen. */
 data class LauncherConfig(
     val columns: Int = 4,
     val rows: Int = 6,
@@ -51,7 +51,7 @@ data class LauncherConfig(
     val iconSize: Int = 48,
     val pages: List<Page> = listOf(Page()),
     /** Pages cannot be edited, only used. */
-    val locked: Boolean = false,
+    val locked: Boolean = false, // This and the rules below are the same on all screens.
     val notificationRules: List<NotificationRule> = emptyList(),
 ) {
     val widgets get() = pages.flatMap { it.items }.filterIsInstance<WidgetItem>()
@@ -116,26 +116,18 @@ data class LauncherConfig(
         return if (result == this) this else result
     }
 
-    /** Keeps widgets working when an import holds ones that are already connected on this device. */
-    fun reusingWidgets(current: LauncherConfig): LauncherConfig {
-        val available = current.widgets.filter { it.widgetId != 0 }.toMutableList()
-        return copy(pages = pages.map { page ->
-            Page(page.items.map { item ->
-                if (item !is WidgetItem) return@map item
-                val match = available.firstOrNull { it.provider == item.provider }
-                available.remove(match)
-                item.copy(widgetId = match?.widgetId ?: 0)
-            })
-        })
-    }
+    fun mapWidgets(change: (WidgetItem) -> WidgetItem) =
+        copy(pages = pages.map { page -> Page(page.items.map { if (it is WidgetItem) change(it) else it }) })
 
-    /** Widget ids mean nothing on another device, so an export leaves them out. */
-    fun toJson(withWidgetIds: Boolean): String = JSONObject()
-        .put("format", FORMAT)
-        .put("version", VERSION)
+    fun withoutPackage(app: PackageId) = copy(pages = pages.map { page ->
+        Page(page.items.filterNot { (when (it) { is AppItem -> it.app; is WidgetItem -> it.provider }).packageId == app })
+    })
+
+    /** Only what belongs to one screen; [Layouts] adds the rest. */
+    fun toJson(): JSONObject = JSONObject()
         .put(
             "settings", JSONObject().put("columns", columns).put("rows", rows)
-                .put("showLabels", showLabels).put("iconSize", iconSize).put("locked", locked)
+                .put("showLabels", showLabels).put("iconSize", iconSize)
         )
         .put("pages", JSONArray(pages.map { page ->
             JSONObject().put("items", JSONArray(page.items.map { item ->
@@ -145,29 +137,18 @@ data class LauncherConfig(
                         .put("profile", item.app.profile).put("label", item.label)
                     is WidgetItem -> json.put("type", "widget").put("component", item.provider.component)
                         .put("profile", item.provider.profile).put("w", item.w).put("h", item.h)
-                        .apply { if (withWidgetIds) put("widgetId", item.widgetId) }
+                        .put("widgetId", item.widgetId)
                 }
                 json.put("x", item.x).put("y", item.y)
             }))
         }))
-        .put("notificationRules", JSONArray(notificationRules.map {
-            JSONObject().put("package", it.app.name).put("profile", it.app.profile)
-                .put("label", it.label).put("important", it.important)
-        }))
-        .toString(2)
 
     companion object {
-        private const val FORMAT = "silent-launcher"
-        private const val VERSION = 1
-        val COLUMNS = 3..8
-        val ROWS = 4..10
+        val COLUMNS = 3..12
+        val ROWS = 2..10
         val ICON_SIZES = 32..72
 
-        /** Reads a stored or imported file; call [normalized] before showing it. Throws [JSONException] if it is not ours. */
-        fun fromJson(text: String): LauncherConfig {
-            val json = JSONObject(text)
-            if (json.optString("format") != FORMAT) throw JSONException("Not a Silent Launcher file")
-            if (json.getInt("version") > VERSION) throw JSONException("Made by a newer version")
+        fun fromJson(json: JSONObject): LauncherConfig {
             val defaults = LauncherConfig()
             val settings = json.optJSONObject("settings") ?: JSONObject()
             return LauncherConfig(
@@ -175,14 +156,9 @@ data class LauncherConfig(
                 rows = settings.optInt("rows", defaults.rows).coerceIn(ROWS),
                 showLabels = settings.optBoolean("showLabels", defaults.showLabels),
                 iconSize = settings.optInt("iconSize", defaults.iconSize).coerceIn(ICON_SIZES),
-                locked = settings.optBoolean("locked", defaults.locked),
                 pages = json.getJSONArray("pages").objects().map { page ->
                     Page(page.getJSONArray("items").objects().mapNotNull(::itemFromJson))
                 },
-                notificationRules = json.optJSONArray("notificationRules")?.objects().orEmpty().map {
-                    val app = PackageId(it.getString("package"), it.optString("profile", PERSONAL))
-                    NotificationRule(app, it.optString("label", app.name), it.getBoolean("important"))
-                }.distinctBy { it.app },
             )
         }
 
@@ -199,10 +175,10 @@ data class LauncherConfig(
                 else -> null
             }
         }
-
-        private fun JSONArray.objects() = (0 until length()).map(::getJSONObject)
     }
 }
 
 const val PERSONAL = "personal"
 const val WORK = "work"
+
+fun JSONArray.objects() = (0 until length()).map(::getJSONObject)

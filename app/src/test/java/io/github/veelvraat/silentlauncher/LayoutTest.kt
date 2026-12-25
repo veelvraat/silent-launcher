@@ -14,6 +14,11 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class LayoutTest {
+    private val phone = Screen(1080, 2520, 2.625f)
+    private val sideways = Screen(2520, 1080, 2.625f)
+    private val unfolded = Screen(2504, 2256, 2.625f)
+    private val unfoldedUpright = Screen(2256, 2504, 2.625f)
+
     private fun app(name: String, x: Int, y: Int, profile: String = PERSONAL) =
         AppItem(AppId("app.$name/.Main", profile), name, x, y)
 
@@ -57,38 +62,109 @@ class LayoutTest {
             listOf(Page(listOf(app("a", 1, 2, WORK), widget(0, 3, 3, 2))), Page(), Page(listOf(app("Żółw", 0, 0)))),
             notificationRules = listOf(NotificationRule(PackageId("app.a", WORK), "A", true), NotificationRule(PackageId("b", PERSONAL), "B", false)),
         )
-        assertEquals(config, LauncherConfig.fromJson(config.toJson(withWidgetIds = true)))
-        val exported = config.toJson(withWidgetIds = false)
-        assertFalse("widgetId" in exported)
-        val imported = LauncherConfig.fromJson(exported)
-        assertEquals(0, imported.widgets.single().widgetId)
-        assertEquals(config, imported.reusingWidgets(config))
+        val layouts = Layouts().with(phone, config).with(unfolded, config.copy(columns = 9, locked = true))
+        assertEquals(layouts, Layouts.fromJson(layouts.toJson(withWidgetIds = true)))
+        val imported = Layouts.fromJson(layouts.toJson(withWidgetIds = false))
+        assertEquals("not connected, but still the same widget", listOf(-1, -1), imported.widgets.map { it.widgetId })
+        assertEquals(layouts, imported.reusingWidgets(layouts))
     }
 
     @Test fun oneConnectedWidgetIsReusedOnlyOnce() {
-        val current = LauncherConfig(pages = listOf(Page(listOf(widget(0, 0, 1, 1)))))
-        val imported = LauncherConfig(pages = listOf(Page(listOf(widget(0, 0, 1, 1, 0), widget(1, 0, 1, 1, 0)))))
-        assertEquals(listOf(7, 0), imported.reusingWidgets(current).widgets.map { it.widgetId })
+        val current = Layouts().with(phone, LauncherConfig(pages = listOf(Page(listOf(widget(0, 0, 1, 1))))))
+        val imported = Layouts().with(phone, LauncherConfig(pages = listOf(Page(listOf(widget(0, 0, 1, 1, -1), widget(1, 0, 1, 1, -2))))))
+        assertEquals(listOf(7, -2), imported.reusingWidgets(current).widgets.map { it.widgetId })
     }
 
     @Test fun badFilesAreRefused() {
         for (text in listOf("", "x", "[]", "{}", """{"format":"other","version":1,"pages":[]}""",
             """{"format":"silent-launcher","version":99,"pages":[]}""", """{"format":"silent-launcher","version":1}""",
-            """{"format":"silent-launcher","version":1,"pages":[{"items":[{"type":"app"}]}]}""")) {
-            assertThrows(text, JSONException::class.java) { LauncherConfig.fromJson(text) }
+            """{"format":"silent-launcher","version":1,"pages":[{"items":[{"type":"app"}]}]}""",
+            """{"format":"silent-launcher","version":2,"pages":[]}""",
+            """{"format":"silent-launcher","version":2,"layouts":[{"pages":[]}]}""")) {
+            assertThrows(text, JSONException::class.java) { Layouts.fromJson(text) }
         }
     }
 
     @Test fun wildValuesAreTamed() {
-        val config = LauncherConfig.fromJson(
+        val config = Layouts.fromJson(
             """{"format":"silent-launcher","version":1,"settings":{"columns":900,"rows":-1,"iconSize":9999},"pages":[{"items":[
             {"type":"widget","component":"a/b","x":-5,"y":2000000000,"w":2000000000,"h":0},
             {"type":"app","component":"a/b","x":0,"y":0},{"type":"app","component":"c/d","x":0,"y":0},
             {"type":"future","component":"a/b"}]}]}"""
-        ).normalized()
-        assertEquals(Triple(8, 4, 72), Triple(config.columns, config.rows, config.iconSize))
+        ).normalized().saved.single().config
+        assertEquals(Triple(12, 2, 72), Triple(config.columns, config.rows, config.iconSize))
         assertEquals(3, config.pages.sumOf { it.items.size })
         assertNoOverlaps(config)
         assertEquals(1, LauncherConfig(pages = emptyList()).normalized().pages.size)
+    }
+
+    // Screens
+
+    private val icons = LauncherConfig(pages = listOf(Page(listOf(app("a", 0, 0), app("b", 3, 0), app("c", 0, 5), app("d", 3, 5)))))
+
+    @Test fun newScreenStartsWithACopyThatFitsIt() {
+        val wide = Layouts().with(phone, icons.copy(iconSize = 60, showLabels = false)).forScreen(unfolded)
+        assertEquals(listOf(9, 5, 60), listOf(wide.columns, wide.rows, wide.iconSize))
+        assertFalse(wide.showLabels)
+        assertEquals("the corners stay corners", setOf(0 to 0, 8 to 0, 0 to 4, 8 to 4), wide.pages.single().items.map { it.x to it.y }.toSet())
+    }
+
+    @Test fun copyKeepsEverythingAndFits() {
+        val full = (0 until 6).flatMap { y -> (0 until 4).map { x -> app("$x-$y", x, y) } }
+        val source = LauncherConfig(pages = listOf(Page(full), Page(listOf(widget(0, 0, 4, 5), app("z", 2, 5)))))
+        val screens = listOf(phone, sideways, unfolded, unfoldedUpright)
+        for (from in screens) for (to in screens) {
+            val copy = source.adapted(Screen(1080, 2520, 2.625f), from).adapted(from, to)
+            assertNoOverlaps(copy)
+            assertEquals(26, copy.pages.sumOf { it.items.size })
+        }
+    }
+
+    @Test fun unchangedScreenFollowsTheMostSimilarOne() {
+        var all = Layouts().with(phone, icons)
+        assertEquals("only looking saves nothing", all, all.with(unfolded, all.forScreen(unfolded)))
+        all = all.with(phone, icons.withPage(0, listOf(app("new", 0, 0))))
+        assertEquals(1, all.forScreen(unfolded).pages[0].items.size)
+
+        val own = all.forScreen(unfolded).withPage(0, listOf(app("x", 0, 0), app("y", 1, 0)))
+        all = all.with(unfolded, own).with(phone, icons)
+        assertEquals(own, all.forScreen(unfolded))
+        assertEquals(icons, all.forScreen(phone))
+        assertEquals("the unfolded one is closer than the phone", 2, all.forScreen(unfoldedUpright).pages[0].items.size)
+        assertEquals(4, all.without(unfolded).forScreen(unfolded).pages[0].items.size)
+    }
+
+    @Test fun otherResolutionOrZoomKeepsTheGrid() {
+        val all = Layouts().with(phone, icons)
+        assertEquals(icons, all.forScreen(phone.copy(density = 3f)))
+        assertEquals(icons, all.forScreen(Screen(1440, 3360, 3.5f)))
+    }
+
+    @Test fun lockAndRulesAreSharedWithoutSavingALayout() {
+        val rule = NotificationRule(PackageId("a", PERSONAL), "A", true)
+        val before = Layouts().with(phone, icons)
+        val all = before.with(unfolded, before.forScreen(unfolded).copy(locked = true, notificationRules = listOf(rule)))
+        assertFalse(all.isSaved(unfolded))
+        assertEquals(icons.copy(locked = true, notificationRules = listOf(rule)), all.forScreen(phone))
+    }
+
+    @Test fun pagesAreTheSameOnAllScreens() {
+        var all = Layouts().with(phone, icons).with(unfolded, LauncherConfig(9, 5, pages = listOf(Page(), Page(listOf(app("u", 0, 0))))))
+        assertEquals(2, all.forScreen(phone).pages.size)
+        assertFalse(all.isPageEmpty(1))
+        all = all.withPages(phone) { it.reversed() }
+        assertEquals(listOf(0, 4), all.forScreen(phone).pages.map { it.items.size })
+        assertEquals(listOf(1, 0), all.forScreen(unfolded).pages.map { it.items.size })
+        all = all.withPages(sideways) { it.drop(1) }
+        assertEquals(listOf(1, 1, 1), listOf(phone, unfolded, sideways).map { all.forScreen(it).pages.size })
+    }
+
+    @Test fun layoutFromAnOlderVersionGoesToTheFirstScreen() {
+        val old = Layouts.fromJson("""{"format":"silent-launcher","version":1,"settings":{"columns":5,"rows":7,"locked":true},
+            "pages":[{"items":[{"type":"app","component":"a/b","x":4,"y":6}]}]}""").claimed(phone)
+        val config = old.forScreen(phone)
+        assertEquals(listOf(5, 7, true), listOf(config.columns, config.rows, config.locked))
+        assertEquals(old, old.claimed(unfolded))
+        assertEquals(12, old.forScreen(unfolded).columns)
     }
 }
