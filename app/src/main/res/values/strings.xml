@@ -28,5 +28,14 @@
     <string name="icons">Icons on pages</string>
     <string name="show_labels">Show labels</string>
     <string name="icon_size">Icon size</string>
+    <string name="backup">Backup</string>
+    <string name="export_settings">Export to a JSON file</string>
+    <string name="export_done">Settings saved</string>
+    <string name="export_failed">Could not save the file</string>
+    <string name="import_settings">Import from a JSON file</string>
+    <string name="import_question">The import replaces your current settings and pages.</string>
+    <string name="import_replace">Replace</string>
+    <string name="import_done">Settings loaded</string>
+    <string name="import_failed">This is not a valid settings file</string>
     <string name="system">System</string>
 </resources>

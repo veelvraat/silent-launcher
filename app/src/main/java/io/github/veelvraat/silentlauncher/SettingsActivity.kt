@@ -1,18 +1,29 @@
 package io.github.veelvraat.silentlauncher
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import org.json.JSONException
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.Executors
 
 class SettingsActivity : Activity() {
     private lateinit var store: ConfigStore
     private lateinit var config: LauncherConfig
+    private val main = Handler(Looper.getMainLooper())
+    private val files = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -22,12 +33,30 @@ class SettingsActivity : Activity() {
         config = store.load()
         showValues()
         findViewById<View>(R.id.change_launcher).setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-            } catch (_: ActivityNotFoundException) {
-                toast(R.string.launch_failed)
-            }
+            start(Intent(Settings.ACTION_HOME_SETTINGS), null)
         }
+        findViewById<View>(R.id.export_settings).setOnClickListener {
+            start(
+                Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json").putExtra(Intent.EXTRA_TITLE, "silent-launcher.json"),
+                REQUEST_EXPORT,
+            )
+        }
+        findViewById<View>(R.id.import_settings).setOnClickListener {
+            // Many file providers do not know the JSON type, so any file can be chosen.
+            start(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_IMPORT)
+        }
+    }
+
+    override fun onDestroy() {
+        files.shutdown()
+        super.onDestroy()
+    }
+
+    private fun start(intent: Intent, request: Int?) = try {
+        if (request == null) startActivity(intent) else startActivityForResult(intent, request)
+    } catch (_: ActivityNotFoundException) {
+        toast(R.string.launch_failed)
     }
 
     private fun showValues() {
@@ -63,5 +92,78 @@ class SettingsActivity : Activity() {
     private fun save(changed: LauncherConfig) {
         config = changed
         store.save(changed)
+    }
+
+    @Deprecated("The replacement needs AndroidX")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) return
+        when (requestCode) {
+            REQUEST_EXPORT -> export(uri)
+            REQUEST_IMPORT -> readImport(uri)
+        }
+    }
+
+    private fun export(uri: Uri) {
+        val json = config.normalized().toJson(withWidgetIds = false)
+        files.execute {
+            val done = try {
+                contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) } != null
+            } catch (_: IOException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+            main.post { toast(if (done) R.string.export_done else R.string.export_failed) }
+        }
+    }
+
+    private fun readImport(uri: Uri) = files.execute {
+        val imported = try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                // Not one of our files if it is bigger; stops before it fills the memory.
+                val bytes = input.readAtMost(MAX_IMPORT_BYTES + 1)
+                if (bytes.size > MAX_IMPORT_BYTES) null else LauncherConfig.fromJson(bytes.decodeToString()).normalized()
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
+        main.post {
+            if (isFinishing || isDestroyed) return@post
+            if (imported == null) toast(R.string.import_failed) else confirmImport(imported)
+        }
+    }
+
+    private fun InputStream.readAtMost(limit: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (out.size() < limit) {
+            val count = read(buffer, 0, minOf(buffer.size, limit - out.size()))
+            if (count < 0) break
+            out.write(buffer, 0, count)
+        }
+        return out.toByteArray()
+    }
+
+    private fun confirmImport(imported: LauncherConfig) {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.import_question)
+            .setPositiveButton(R.string.import_replace) { _, _ ->
+                save(imported.reusingWidgets(config))
+                showValues()
+                toast(R.string.import_done)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private companion object {
+        const val REQUEST_EXPORT = 1
+        const val REQUEST_IMPORT = 2
+        const val MAX_IMPORT_BYTES = 2_000_000
     }
 }

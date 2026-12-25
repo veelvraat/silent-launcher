@@ -8,7 +8,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 
-/** Settings and home screens, in one small JSON file. */
+/** Settings and home screens, in one small JSON file with the same format as an export. */
 class ConfigStore(context: Context) {
     private val file = AtomicFile(File(context.filesDir, "launcher.json"))
 
@@ -24,7 +24,7 @@ class ConfigStore(context: Context) {
     fun save(config: LauncherConfig) {
         val out = file.startWrite()
         try {
-            out.write(config.toJson().toByteArray())
+            out.write(config.toJson(withWidgetIds = true).toByteArray())
             file.finishWrite(out)
         } catch (e: IOException) {
             file.failWrite(out)
