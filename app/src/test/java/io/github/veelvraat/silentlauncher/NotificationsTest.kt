@@ -1,0 +1,238 @@
+package io.github.veelvraat.silentlauncher
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Process
+import android.os.UserHandle
+import android.provider.Settings
+import android.service.notification.StatusBarNotification
+import android.view.MotionEvent
+import android.view.View
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowAlertDialog
+
+class NotificationsTest : LauncherTest() {
+    private val store = ConfigStore(context)
+    private val workspace get() = activity.findViewById<Workspace>(R.id.workspace)
+    private val shown get() = activity.findViewById<RecyclerView>(R.id.notification_list)
+    private val mapy = PackageId("app.mapy", PERSONAL)
+    private val radio = PackageId("app.radio", PERSONAL)
+
+    @After fun forget() {
+        Notifications.onChanged = null
+        Notifications.connect(null, emptyList())
+    }
+
+    private fun entry(app: PackageId, title: String, time: Long, group: String = title, summary: Boolean = false) =
+        NotificationEntry(title, app, title, "Treść: $title", time, group, summary)
+
+    private fun allow() = Settings.Secure.putString(
+        context.contentResolver, "enabled_notification_listeners",
+        "other/.Service:" + ComponentName(context, NotificationListener::class.java).flattenToString(),
+    )
+
+    private fun startWithIcons() {
+        val icons = listOf("Mapy" to PERSONAL, "Radio" to PERSONAL, "Mapy" to WORK).mapIndexed { x, (name, profile) ->
+            AppItem(AppId("app.${normalize(name)}/Main", profile), name, x, 0)
+        }
+        store.save(LauncherConfig(pages = listOf(Page(icons), Page())))
+        start()
+    }
+
+    private fun swipeRight() {
+        fun send(action: Int, x: Float) = activity.dispatchTouchEvent(
+            MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), action, x, 900f, 0)
+        )
+        send(MotionEvent.ACTION_DOWN, 100f)
+        for (x in 150..700 step 50) send(MotionEvent.ACTION_MOVE, x.toFloat())
+        send(MotionEvent.ACTION_UP, 700f)
+        idle()
+    }
+
+    private fun badge(x: Int) = workspace.page(0).getChildAt(x).findViewById<BadgedIconView>(R.id.icon).badge
+    private fun row(i: Int) = shown.findViewHolderForAdapterPosition(i)!!.itemView
+    private fun titles() = (0 until shown.adapter!!.itemCount).map { row(it).findViewById<TextView>(R.id.title).text }
+
+    private fun choose(row: Int, option: Int) {
+        row(row).findViewById<View>(R.id.options).performClick()
+        idle()
+        shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(option)
+        idle()
+    }
+
+    @Test fun badgesCountNotificationsPerProfile() {
+        addWorkProfile()
+        startWithIcons()
+        assertEquals(listOf(0, 0, 0), (0..2).map(::badge))
+        Notifications.put(entry(mapy, "a", 1))
+        Notifications.put(entry(mapy, "b", 2))
+        Notifications.put(entry(PackageId("app.mapy", WORK), "c", 3))
+        assertEquals(listOf(2, 0, 1), (0..2).map(::badge))
+        assertEquals("Mapy, 2 powiadomienia", workspace.page(0).getChildAt(0).contentDescription)
+        assertEquals("Mapy, Praca, 1 powiadomienie", workspace.page(0).getChildAt(2).contentDescription)
+        for (i in 1..120) Notifications.put(entry(radio, "r$i", 3))
+        screenshot("badges")
+        Notifications.remove("a")
+        assertEquals(1, badge(0))
+        Notifications.update { it.copy(canBadge = false) }
+        assertEquals(0, badge(0))
+        // Counted again after the launcher was in the background.
+        controller.pause().stop()
+        Notifications.put(entry(mapy, "d", 5))
+        controller.restart().start().resume()
+        idle()
+        assertEquals(1, badge(0))
+    }
+
+    @Test fun groupSummariesCountOnlyWhenAlone() {
+        val all = listOf(
+            entry(mapy, "s", 1, "g", summary = true), entry(mapy, "a", 2, "g"), entry(mapy, "b", 3, "g"),
+            entry(radio, "alone", 4, "h", summary = true),
+        )
+        assertEquals(listOf("alone", "b", "a"), visibleNotifications(all, LauncherConfig()).map { it.title })
+    }
+
+    @Test fun listIsLeftOfTheFirstPageAndHomeReturns() {
+        startWithIcons()
+        swipeRight()
+        assertTrue(workspace.showsNotifications)
+        swipeRight() // There is nothing further.
+        assertTrue(workspace.showsNotifications)
+        screenshot("notifications-access")
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.allow_notifications).visibility)
+        activity.findViewById<View>(R.id.allow_notifications).performClick()
+        assertTrue(shadowOf(activity).nextStartedActivity.action!!.contains("NOTIFICATION_LISTENER"))
+        controller.newIntent(Intent(Intent.ACTION_MAIN))
+        idle()
+        assertEquals(0, workspace.currentPage)
+        // The drawer opens from here too, and closing it stays here.
+        swipeRight()
+        swipe(1200f, 1100f)
+        assertTrue(drawerVisible)
+        controller.newIntent(Intent(Intent.ACTION_MAIN))
+        idle()
+        assertFalse(drawerVisible)
+        assertTrue(workspace.showsNotifications)
+        activity.recreate()
+        idle()
+    }
+
+    @Test fun appsAreMarkedImportantHiddenAndRestored() {
+        allow()
+        startWithIcons()
+        Notifications.put(entry(mapy, "stare", 1))
+        Notifications.put(entry(radio, "nowe", 2))
+        swipeRight()
+        assertEquals(listOf("nowe", "stare"), titles())
+        choose(1, 1)
+        assertEquals(listOf("stare", "nowe"), titles())
+        screenshot("notifications")
+        choose(1, 2)
+        assertEquals(listOf("stare"), titles())
+        assertEquals(0, badge(1))
+        assertEquals(
+            listOf(NotificationRule(mapy, "Mapy", true), NotificationRule(radio, "Radio", false)),
+            store.load().notificationRules,
+        )
+        choose(0, 0)
+        val settings = shadowOf(activity).nextStartedActivity
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, settings.action)
+        assertEquals("app.mapy", settings.getStringExtra(Settings.EXTRA_APP_PACKAGE))
+
+        controller.pause().stop()
+        val settingsScreen = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        settingsScreen.pause().stop()
+        val screen = Robolectric.buildActivity(NotificationAppsActivity::class.java).setup().get()
+        val apps = screen.findViewById<RecyclerView>(R.id.list)
+        val deadline = System.nanoTime() + 20_000_000_000
+        while (apps.adapter!!.itemCount < 6 && System.nanoTime() < deadline) { Thread.sleep(10); idle() }
+        fun labels() = (0..4).map {
+            apps.findViewHolderForAdapterPosition(it)!!.itemView.findViewById<TextView>(R.id.label).text.toString()
+        }
+        assertEquals(listOf("Ważne", "Mapy", "Nieważne (ukryte)", "Radio", "Pozostałe aplikacje"), labels())
+        apps.findViewHolderForAdapterPosition(3)!!.itemView.performClick()
+        idle()
+        shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(1)
+        idle()
+        assertEquals(listOf(NotificationRule(mapy, "Mapy", true)), store.load().notificationRules)
+
+        // The settings screen must not bring the old rule back.
+        settingsScreen.restart().start().resume()
+        settingsScreen.get().findViewById<android.widget.Switch>(R.id.show_labels).isChecked = false
+        controller.restart().start().resume()
+        idle()
+        assertEquals(1, store.load().notificationRules.size)
+        assertEquals(listOf("stare", "nowe"), titles())
+        assertEquals(1, badge(1))
+    }
+
+    @Test fun tapOpensTheNotification() {
+        startWithIcons()
+        val intent = PendingIntent.getActivity(context, 0, Intent("open.it"), PendingIntent.FLAG_IMMUTABLE)
+        Notifications.put(entry(mapy, "a", 2).copy(open = intent))
+        Notifications.put(entry(radio, "b", 1))
+        swipeRight()
+        row(0).performClick()
+        idle()
+        assertEquals("open.it", shadowOf(context as android.app.Application).nextStartedActivity.action)
+        assertTrue(launcherApps.started.isEmpty())
+        row(1).performClick() // Has nothing to open, so the app starts.
+        assertEquals("app.radio", launcherApps.started.single().first.packageName)
+    }
+
+    @Test fun uninstalledAppLosesItsRule() {
+        store.save(LauncherConfig().withRule(mapy, "Mapy", false).withRule(radio, "Radio", true))
+        start()
+        launcherApps.notifyPackageRemoved("app.mapy")
+        idle()
+        assertEquals(listOf("Radio"), store.load().notificationRules.map { it.label })
+    }
+
+    // The service
+
+    private fun posted(id: Int, title: String?, user: UserHandle = Process.myUserHandle(), flags: Int = 0): StatusBarNotification {
+        val notification = Notification.Builder(context, "channel").setSmallIcon(R.drawable.ic_add)
+            .setContentTitle(title).setContentText("Tekst").build().apply { this.flags = this.flags or flags }
+        @Suppress("DEPRECATION")
+        return StatusBarNotification("app.mapy", "app.mapy", id, null, 1000, 0, 0, notification, user, 5L)
+    }
+
+    /** Not on 28, where Robolectric gives the service an empty ranking that a real system never sends. */
+    @Test @Config(sdk = [33, 36]) fun serviceKeepsOnlyNotificationsThatCanBeCleared() {
+        addWorkProfile()
+        val service = Robolectric.buildService(NotificationListener::class.java).create().get()
+        shadowOf(service).addActiveNotification(posted(1, "Stara"))
+        service.onListenerConnected()
+        assertTrue(Notifications.isConnected)
+        service.onNotificationPosted(posted(2, "Muzyka", flags = Notification.FLAG_ONGOING_EVENT), null)
+        service.onNotificationPosted(posted(3, null, user = work, flags = Notification.FLAG_AUTO_CANCEL), null)
+        assertEquals(listOf("Stara", ""), Notifications.all.map { it.title })
+        assertEquals(listOf(PERSONAL, WORK), Notifications.all.map { it.app.profile })
+        assertEquals(listOf(false, true), Notifications.all.map { it.autoCancel })
+        assertEquals("Tekst", Notifications.all.first().text)
+        service.onNotificationRemoved(posted(1, "Stara"))
+        assertEquals(1, Notifications.all.size)
+        // It can turn into a running task.
+        service.onNotificationPosted(posted(3, "Pobieranie", user = work, flags = Notification.FLAG_NO_CLEAR), null)
+        assertTrue(Notifications.all.isEmpty())
+        service.onListenerDisconnected()
+        assertFalse(Notifications.isConnected)
+    }
+
+    @Test fun accessIsReadFromTheSystemSetting() {
+        assertFalse(NotificationListener.isAllowed(context))
+        allow()
+        assertTrue(NotificationListener.isAllowed(context))
+    }
+}

@@ -12,7 +12,10 @@ import android.view.ViewGroup
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** All pages side by side. Swiping sideways changes the page; a long press is reported with its position. */
+/**
+ * All pages side by side. Swiping sideways changes the page; a long press is reported with its position.
+ * The first child comes from the layout and is the notifications page, to the left of page 0.
+ */
 class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, attrs) {
     var onLongPress: (x: Float, y: Float) -> Unit = { _, _ -> }
     var onPageChanged: () -> Unit = {}
@@ -30,11 +33,16 @@ class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
     private var downScroll = 0
     private val longPress = Runnable { onLongPress(downX, downY) }
 
-    fun page(index: Int) = getChildAt(index) as PageLayout
+    val pageCount get() = childCount - 1
+    val showsNotifications get() = currentPage == NOTIFICATIONS
+
+    fun page(index: Int) = getChildAt(index + 1) as PageLayout
+
+    /** Only when a home screen page is open, not the notifications. */
     fun current() = page(currentPage)
 
     fun showPage(index: Int, animate: Boolean = true) {
-        val page = index.coerceIn(0, (childCount - 1).coerceAtLeast(0))
+        val page = index.coerceIn(NOTIFICATIONS, (pageCount - 1).coerceAtLeast(0))
         val changed = page != currentPage
         currentPage = page
         animator?.cancel()
@@ -59,7 +67,7 @@ class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val width = r - l
-        for (i in 0 until childCount) getChildAt(i).layout(i * width, 0, (i + 1) * width, b - t)
+        for (i in 0 until childCount) getChildAt(i).layout((i - 1) * width, 0, i * width, b - t)
         if (changed) scrollTo(currentPage * width, 0)
     }
 
@@ -91,8 +99,8 @@ class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
         track(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE -> if (isScrolling) {
-                val last = (childCount - 1) * width
-                scrollTo((downScroll + downX - event.x).roundToInt().coerceIn(0, last), 0)
+                val last = (pageCount - 1) * width
+                scrollTo((downScroll + downX - event.x).roundToInt().coerceIn(NOTIFICATIONS * width, last), 0)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (isScrolling) {
                 isScrolling = false
@@ -124,8 +132,8 @@ class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
         val speed = velocity?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f
         return when {
             cancelled -> currentPage
-            speed < -config.scaledMinimumFlingVelocity * 4 -> scrollX / width + 1
-            speed > config.scaledMinimumFlingVelocity * 4 -> (scrollX - 1).coerceAtLeast(0) / width
+            speed < -config.scaledMinimumFlingVelocity * 4 -> scrollX.floorDiv(width) + 1
+            speed > config.scaledMinimumFlingVelocity * 4 -> (scrollX - 1).floorDiv(width)
             else -> (scrollX.toFloat() / width).roundToInt()
         }
     }
@@ -141,6 +149,11 @@ class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
             if (view.canScrollVertically(1) || view.canScrollVertically(-1)) return true
             return view is ViewGroup && (0 until view.childCount).any { scrolls(view.getChildAt(it)) }
         }
-        return childCount > 0 && scrolls(current())
+        return scrolls(getChildAt(currentPage + 1))
+    }
+
+    companion object {
+        /** The position of the notifications page. */
+        const val NOTIFICATIONS = -1
     }
 }

@@ -37,6 +37,8 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     private val removeZone: TextView = activity.findViewById(R.id.remove_zone)
     private val resizeFrame: ResizeFrame = activity.findViewById(R.id.resize_frame)
     private val editor = PageEditor(activity, this)
+    private val notifications = NotificationsPage(activity, this, host)
+    private var badges: Map<PackageId, Int> = emptyMap()
     private val density = activity.resources.displayMetrics.density
     private var started = false
     private var drag: Drag? = null
@@ -60,10 +62,14 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
             render()
         }
         widgets.deleteUnused(config)
+        NotificationListener.reconnect(activity)
+        Notifications.onChanged = ::showNotifications
+        showNotifications()
     }
 
     fun onStop() {
         started = false
+        Notifications.onChanged = null
         cancelModes()
         widgets.stopListening()
     }
@@ -89,15 +95,24 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
 
     fun showPage(index: Int, animate: Boolean = true) = workspace.showPage(index, animate)
 
+    /** Returns true when the notifications were open. */
+    fun leaveNotifications(animate: Boolean = true): Boolean {
+        if (!workspace.showsNotifications) return false
+        showPage(0, animate)
+        return true
+    }
+
     fun openEditor() {
+        leaveNotifications(animate = false)
         resizeFrame.hide()
         editor.open()
     }
 
     /** Rebuilds the pages. Widget views are kept, so they do not flicker or lose their state. */
     fun render() {
-        while (workspace.childCount > config.pages.size) workspace.removeViewAt(workspace.childCount - 1)
-        while (workspace.childCount < config.pages.size) workspace.addView(PageLayout(activity))
+        badges = badgeCounts(Notifications.all, config)
+        while (workspace.pageCount > config.pages.size) workspace.removeViewAt(workspace.childCount - 1)
+        while (workspace.pageCount < config.pages.size) workspace.addView(PageLayout(activity))
         for (i in config.pages.indices) workspace.page(i).removeAllViews()
         config.pages.forEachIndexed { i, page ->
             val layout = workspace.page(i)
@@ -114,6 +129,29 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         widgets.forgetViewsExcept(config)
         if (workspace.currentPage >= config.pages.size) workspace.showPage(config.pages.size - 1, animate = false)
         showIndicator()
+        notifications.render()
+    }
+
+    /** Only updates the badges, so that a notification never disturbs the pages. */
+    private fun showNotifications() {
+        badges = badgeCounts(Notifications.all, config)
+        config.pages.forEachIndexed { i, page ->
+            for (item in page.items) if (item is AppItem) {
+                workspace.page(i).childFor(item)?.let { showBadge(it, item) }
+            }
+        }
+        notifications.render()
+    }
+
+    private fun showBadge(view: View, item: AppItem) {
+        val app = host.appList?.byId?.get(item.app) ?: return
+        val count = badges[item.app.packageId] ?: 0
+        view.findViewById<BadgedIconView>(R.id.icon).badge = count
+        view.contentDescription = listOfNotNull(
+            app.label,
+            if (app.isWork) activity.getString(R.string.tab_work) else null,
+            if (count > 0) activity.resources.getQuantityString(R.plurals.notification_count, count, count) else null,
+        ).joinToString()
     }
 
     private fun showIndicator() = indicator.show(config.pages.size, workspace.currentPage)
@@ -137,7 +175,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         val view = itemView(app?.label ?: item.label)
         val icon = view.findViewById<ImageView>(R.id.icon)
         if (app != null) {
-            if (app.isWork) view.contentDescription = "${app.label}, ${activity.getString(R.string.tab_work)}"
+            showBadge(view, item)
             icon.setImageDrawable(app.icon)
             view.setOnClickListener { host.launch(app) }
         } else if (apps != null) {
@@ -161,14 +199,15 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         config.copy(pages = config.pages.map { page ->
             Page(page.items.filterNot {
                 val id = when (it) { is AppItem -> it.app; is WidgetItem -> it.provider }
-                id.profile == profile && id.component.substringBefore('/') == packageName
+                id.packageId == PackageId(packageName, profile)
             })
-        })
+        }, notificationRules = config.notificationRules.filter { it.app != PackageId(packageName, profile) })
     }
 
     // Dragging
 
     private fun onLongPress(x: Float, y: Float) {
+        if (workspace.showsNotifications) return
         val pageIndex = workspace.currentPage
         val page = workspace.current()
         val view = page.childAt(x, y)
@@ -184,8 +223,10 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     }
 
     /** Starts dragging an app from the drawer to the current page. */
-    fun startDragNew(app: AppEntry, x: Float, y: Float) =
+    fun startDragNew(app: AppEntry, x: Float, y: Float) {
+        leaveNotifications(animate = false)
         startDrag(AppItem(app.id, app.label), null, null, x, y)
+    }
 
     private fun startDrag(item: HomeItem, fromPage: Int?, source: View?, x: Float, y: Float) {
         drag?.finish(commit = false)
@@ -256,7 +297,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
 
         /** The pages can be rebuilt during a drag, for example when an app was updated. */
         fun hideSource() {
-            if (fromPage != null && fromPage < workspace.childCount) {
+            if (fromPage != null && fromPage < workspace.pageCount) {
                 workspace.page(fromPage).childFor(item)?.visibility = View.INVISIBLE
             }
         }
@@ -315,7 +356,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
             layer.removeView(shadow)
             removeZone.visibility = View.INVISIBLE
             source?.visibility = View.VISIBLE
-            for (i in 0 until workspace.childCount) {
+            for (i in 0 until workspace.pageCount) {
                 workspace.page(i).showTarget(null)
                 workspace.page(i).childFor(item)?.takeIf { i == fromPage }?.visibility = View.VISIBLE
             }

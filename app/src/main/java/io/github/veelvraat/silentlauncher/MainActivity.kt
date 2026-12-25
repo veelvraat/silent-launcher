@@ -174,8 +174,9 @@ class MainActivity : Activity(), HomeScreen.Host {
     override fun onBackPressed() = goHome()
 
     private fun goHome() {
-        homeScreen.cancelModes()
+        val wasOpen = homeScreen.cancelModes() || drawerOpen
         closeDrawer()
+        if (!wasOpen) homeScreen.leaveNotifications()
     }
 
     /**

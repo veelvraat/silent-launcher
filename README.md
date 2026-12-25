@@ -10,10 +10,17 @@ Home screens:
   hold them at the edge of the screen to change the page, or drop them at the top to remove them.
 - Long-press the background to edit pages: add them with the + tiles, drag to reorder,
   add widgets and open the settings. Long-press a widget and let go to resize it.
+- Swipe right from the first page to see your notifications. The button next to each one opens the
+  app's notification settings, or marks the app as important (shown first) or unimportant (not shown).
+  App icons on pages show the number of notifications. The settings list all marked apps.
 - The settings change the grid, icon labels and icon size, and export or import everything as JSON.
 
-No permissions, no network access. English and Polish; to add a language, translate
-`app/src/main/res/values/strings.xml` into `values-<language>/strings.xml`.
+No network access. The only permission is the optional notification access, and notifications are kept
+in memory only. If Android blocks it for an app installed from an APK file, first choose "Allow
+restricted settings" in the menu of the launcher's app info screen.
+
+English and Polish; to add a language, translate `app/src/main/res/values/strings.xml` into
+`values-<language>/strings.xml`.
 
 ## Build
 

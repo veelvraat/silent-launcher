@@ -3,7 +3,7 @@
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:background="?android:attr/selectableItemBackground" android:gravity="center_horizontal"
     android:orientation="vertical" android:paddingHorizontal="4dp" android:paddingVertical="8dp">
-    <ImageView android:id="@+id/icon" android:layout_width="48dp" android:layout_height="48dp"
+    <io.github.veelvraat.silentlauncher.BadgedIconView android:id="@+id/icon" android:layout_width="48dp" android:layout_height="48dp"
         android:importantForAccessibility="no" />
     <TextView android:id="@+id/label" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center"

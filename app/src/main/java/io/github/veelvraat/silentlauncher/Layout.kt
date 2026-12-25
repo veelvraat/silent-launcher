@@ -5,7 +5,15 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** An app or widget provider. The profile is a name, not a device-specific number, so it survives export. */
-data class AppId(val component: String, val profile: String)
+data class AppId(val component: String, val profile: String) {
+    val packageId get() = PackageId(component.substringBefore('/'), profile)
+}
+
+/** A whole app, for which the system knows notifications and package changes. */
+data class PackageId(val name: String, val profile: String)
+
+/** Where the notifications of an app go. Apps without a rule are in between. The label names apps that are not installed. */
+data class NotificationRule(val app: PackageId, val label: String, val important: Boolean)
 
 /** Something that takes up cells on a home screen page. */
 sealed interface HomeItem {
@@ -42,8 +50,17 @@ data class LauncherConfig(
     val showLabels: Boolean = true,
     val iconSize: Int = 48,
     val pages: List<Page> = listOf(Page()),
+    val notificationRules: List<NotificationRule> = emptyList(),
 ) {
     val widgets get() = pages.flatMap { it.items }.filterIsInstance<WidgetItem>()
+
+    fun ruleFor(app: PackageId) = notificationRules.firstOrNull { it.app == app }
+
+    /** Null removes the rule: the app is neither important nor hidden. */
+    fun withRule(app: PackageId, label: String, important: Boolean?) = copy(
+        notificationRules = notificationRules.filter { it.app != app } +
+            listOfNotNull(important?.let { NotificationRule(app, label, it) })
+    )
 
     fun fits(i: HomeItem) = i.x >= 0 && i.y >= 0 && i.x + i.w <= columns && i.y + i.h <= rows
 
@@ -131,6 +148,10 @@ data class LauncherConfig(
                 json.put("x", item.x).put("y", item.y)
             }))
         }))
+        .put("notificationRules", JSONArray(notificationRules.map {
+            JSONObject().put("package", it.app.name).put("profile", it.app.profile)
+                .put("label", it.label).put("important", it.important)
+        }))
         .toString(2)
 
     companion object {
@@ -155,6 +176,10 @@ data class LauncherConfig(
                 pages = json.getJSONArray("pages").objects().map { page ->
                     Page(page.getJSONArray("items").objects().mapNotNull(::itemFromJson))
                 },
+                notificationRules = json.optJSONArray("notificationRules")?.objects().orEmpty().map {
+                    val app = PackageId(it.getString("package"), it.optString("profile", PERSONAL))
+                    NotificationRule(app, it.optString("label", app.name), it.getBoolean("important"))
+                }.distinctBy { it.app },
             )
         }
 

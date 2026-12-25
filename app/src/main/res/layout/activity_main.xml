@@ -6,7 +6,9 @@
 
         <io.github.veelvraat.silentlauncher.Workspace android:id="@+id/workspace"
             android:layout_width="match_parent" android:layout_height="match_parent"
-            android:layout_marginBottom="24dp" />
+            android:layout_marginBottom="24dp">
+            <include layout="@layout/page_notifications" />
+        </io.github.veelvraat.silentlauncher.Workspace>
 
         <io.github.veelvraat.silentlauncher.PageIndicator android:id="@+id/indicator"
             android:layout_width="match_parent" android:layout_height="24dp" android:layout_gravity="bottom" />
