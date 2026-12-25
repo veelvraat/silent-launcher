@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.os.UserHandle
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -202,7 +203,8 @@ class MainActivity : Activity(), HomeScreen.Host {
 
     /**
      * Swipe up opens the drawer from anywhere on the home screen, as soon as the finger has moved a little.
-     * Swipe down closes it when its list is at the top, but only on release, so that scrolling does not close it.
+     * Swipe down on the home screen opens the system notifications in the same way.
+     * In the drawer, swipe down closes it when its list is at the top, but only on release, so that scrolling does not close it.
      */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         lastX = event.x
@@ -231,16 +233,32 @@ class MainActivity : Activity(), HomeScreen.Host {
                 val vertical = abs(up) > abs(event.x - downX)
                 val released = event.actionMasked == MotionEvent.ACTION_UP
                 val open = !drawerOpen && up > OPEN_DISTANCE_DP * density
+                val notifications = !drawerOpen && -up > OPEN_DISTANCE_DP * density
                 val close = drawerOpen && released && -up > CLOSE_DISTANCE_DP * density
-                if (vertical && (open || close)) {
+                if (vertical && (open || notifications || close)) {
                     swipeDone = true
                     cancelTouchInViews()
-                    if (open) openDrawer() else closeDrawer()
+                    when {
+                        open -> openDrawer()
+                        notifications -> openSystemNotifications()
+                        else -> closeDrawer()
+                    }
                 }
             }
         }
         // The rest of a finished swipe must not scroll or tap the drawer that just opened.
         return swipeDone || super.dispatchTouchEvent(event)
+    }
+
+    /** Android has no public way to do this, but launchers have always used this one. */
+    @SuppressLint("WrongConstant", "PrivateApi")
+    private fun openSystemNotifications() {
+        try {
+            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel")
+                .invoke(getSystemService("statusbar"))
+        } catch (e: ReflectiveOperationException) {
+            Log.w("SilentLauncher", "Cannot open the system notifications", e)
+        }
     }
 
     /** The views must not treat the rest of the gesture as a tap or a scroll. */

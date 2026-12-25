@@ -14,6 +14,13 @@ import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
+@org.robolectric.annotation.Implements(className = "android.app.StatusBarManager", isInAndroidSdk = false)
+class FakeStatusBar {
+    @org.robolectric.annotation.Implementation fun expandNotificationsPanel() { opened++ }
+
+    companion object { var opened = 0 }
+}
+
 class MainActivityTest : LauncherTest() {
     @Test fun swipeUpOpensDrawerWithFocusedSearch() {
         addWorkProfile()
@@ -39,6 +46,26 @@ class MainActivityTest : LauncherTest() {
             assertFalse(drawerVisible)
         }
         assertEquals(null, shadowOf(activity).nextStartedActivity)
+    }
+
+    @Test @Config(shadows = [FakeStatusBar::class])
+    fun swipeDownOpensSystemNotificationsOnlyOnTheHomeScreen() {
+        FakeStatusBar.opened = 0
+        start()
+        swipe(600f, 630f)
+        assertEquals("too short", 0, FakeStatusBar.opened)
+        swipe(600f, 640f, toX = 700f)
+        assertEquals("sideways", 0, FakeStatusBar.opened)
+        swipe(600f, 900f)
+        assertEquals(1, FakeStatusBar.opened)
+        assertFalse(drawerVisible)
+        assertTrue(launcherApps.started.isEmpty())
+
+        swipe(1200f, 700f)
+        assertTrue(drawerVisible)
+        swipe(700f, 1200f)
+        assertFalse(drawerVisible)
+        assertEquals(1, FakeStatusBar.opened)
     }
 
     @Test fun systemSwipeUpDoesNotOpenTheDrawer() {

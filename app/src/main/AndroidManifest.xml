@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- To open the system notifications with a swipe down. Granted without asking. -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+
     <!-- Enough to list launchable apps; QUERY_ALL_PACKAGES would need Google Play approval. -->
     <queries>
         <intent>
