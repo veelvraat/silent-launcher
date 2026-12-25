@@ -138,7 +138,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     override fun onStop() {
         super.onStop()
         gestureHandler = null
-        homeScreen.cancelDrag()
+        homeScreen.cancelModes()
         // Coming back from an app shows the home screen, not the drawer.
         closeDrawer(animate = false)
     }
@@ -162,7 +162,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     override fun onBackPressed() = goHome()
 
     private fun goHome() {
-        homeScreen.cancelDrag()
+        homeScreen.cancelModes()
         closeDrawer()
     }
 
@@ -310,11 +310,19 @@ class MainActivity : Activity(), HomeScreen.Host {
                         AccessibilityNodeInfo.ACTION_CLICK, getString(R.string.open_apps)
                     )
                 )
+                info.addAction(
+                    AccessibilityNodeInfo.AccessibilityAction(
+                        AccessibilityNodeInfo.ACTION_LONG_CLICK, getString(R.string.edit_pages)
+                    )
+                )
             }
 
             override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
-                if (action != AccessibilityNodeInfo.ACTION_CLICK) return super.performAccessibilityAction(host, action, args)
-                openDrawer()
+                when (action) {
+                    AccessibilityNodeInfo.ACTION_CLICK -> openDrawer()
+                    AccessibilityNodeInfo.ACTION_LONG_CLICK -> homeScreen.openEditor()
+                    else -> return super.performAccessibilityAction(host, action, args)
+                }
                 return true
             }
         }
@@ -323,6 +331,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     @Suppress("DEPRECATION")
     private fun applyInsets() {
         home.padForSystemBars()
+        findViewById<View>(R.id.editor).padForSystemBars()
         drawer.padForSystemBars(keyboard = true)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         else window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or

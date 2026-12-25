@@ -8,7 +8,12 @@
     <string name="empty">No apps</string>
     <string name="launch_failed">Could not open the app</string>
     <string name="page_position">Page %1$d of %2$d</string>
+    <string name="edit_pages">Edit pages</string>
+    <string name="add_page_start">Add a page on the left</string>
+    <string name="add_page_end">Add a page on the right</string>
     <string name="remove">Remove</string>
+    <string name="remove_page">Remove page</string>
+    <string name="remove_page_question">Remove this page with its icons and widgets?</string>
     <string name="no_room">No room on this page</string>
     <string name="app_missing">This app is not on this device</string>
 </resources>

@@ -1,6 +1,7 @@
 package io.github.veelvraat.silentlauncher
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -16,7 +17,7 @@ import android.widget.Toast
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** The home screen pages: shows them, and handles dragging. */
+/** The home screen pages: shows them, and handles dragging and editing. */
 class HomeScreen(private val activity: Activity, private val store: ConfigStore, private val host: Host) {
     interface Host {
         val appList: AppList?
@@ -33,10 +34,11 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     private val layer: FrameLayout = activity.findViewById(R.id.drag_layer)
     private val indicator: PageIndicator = activity.findViewById(R.id.indicator)
     private val removeZone: TextView = activity.findViewById(R.id.remove_zone)
+    private val editor = PageEditor(activity, this)
     private val density = activity.resources.displayMetrics.density
     private var drag: Drag? = null
 
-    val isBusy get() = drag != null || workspace.isScrolling
+    val isBusy get() = editor.isOpen || drag != null || workspace.isScrolling
 
     init {
         workspace.onPageChanged = ::showIndicator
@@ -44,8 +46,9 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         render()
     }
 
-    fun cancelDrag() {
+    fun cancelModes() {
         drag?.finish(commit = false)
+        editor.close()
     }
 
     fun update(change: (LauncherConfig) -> LauncherConfig) {
@@ -57,6 +60,8 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     }
 
     fun showPage(index: Int, animate: Boolean = true) = workspace.showPage(index, animate)
+
+    fun openEditor() = editor.open()
 
     fun render() {
         while (workspace.childCount > config.pages.size) workspace.removeViewAt(workspace.childCount - 1)
@@ -120,8 +125,13 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     private fun onLongPress(x: Float, y: Float) {
         val pageIndex = workspace.currentPage
         val page = workspace.current()
-        val view = page.childAt(x, y) ?: return
+        val view = page.childAt(x, y)
         workspace.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (view == null) {
+            host.captureGesture {}
+            openEditor()
+            return
+        }
         val item = (view.layoutParams as PageLayout.Cells).item
         val origin = page.windowPosition()
         startDrag(item, pageIndex, view, origin[0] + x, origin[1] + y)
@@ -283,6 +293,37 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
                 lifted.place(lifted.pages[page].items, place)?.let { lifted.withPage(page, it) } ?: config
             }
         }
+    }
+
+    // Pages
+
+    fun addPage(atStart: Boolean) {
+        val current = workspace.currentPage
+        update { it.copy(pages = if (atStart) listOf(Page()) + it.pages else it.pages + Page()) }
+        // Keep showing the same page as before.
+        if (atStart) showPage(current + 1, animate = false)
+    }
+
+    fun reorderPages(order: List<Int>) {
+        val current = workspace.currentPage
+        update { config -> config.copy(pages = order.map(config.pages::get)) }
+        showPage(order.indexOf(current), animate = false)
+    }
+
+    fun removePage(index: Int, onRemoved: () -> Unit) {
+        if (config.pages.size < 2) return
+        fun remove() {
+            val current = workspace.currentPage
+            update { it.copy(pages = it.pages.filterIndexed { i, _ -> i != index }) }
+            if (index < current) showPage(current - 1, animate = false)
+            onRemoved()
+        }
+        if (config.pages[index].items.isEmpty()) return remove()
+        AlertDialog.Builder(activity)
+            .setMessage(R.string.remove_page_question)
+            .setPositiveButton(R.string.remove) { _, _ -> remove() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private companion object {

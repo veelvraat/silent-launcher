@@ -17,6 +17,15 @@
             android:textSize="16sp" android:visibility="invisible" />
     </FrameLayout>
 
+    <LinearLayout android:id="@+id/editor" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:background="@color/editor"
+        android:gravity="center" android:orientation="vertical" android:visibility="invisible">
+
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/pages"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+    </LinearLayout>
+
     <LinearLayout android:id="@+id/drawer" android:layout_width="match_parent" android:layout_height="match_parent"
         android:background="@color/drawer" android:clickable="true" android:focusable="false"
         android:orientation="vertical" android:visibility="invisible">
