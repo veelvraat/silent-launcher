@@ -30,6 +30,7 @@
         </LinearLayout>
 
         <TextView style="@style/SettingHeader" android:text="@string/notifications" />
+        <Switch android:id="@+id/swipe_down" style="@style/SettingRow" android:text="@string/swipe_down" />
         <TextView android:id="@+id/notification_apps" style="@style/SettingAction" android:text="@string/notification_apps" />
         <TextView android:id="@+id/notification_access" style="@style/SettingAction" android:text="@string/notification_access" />
 

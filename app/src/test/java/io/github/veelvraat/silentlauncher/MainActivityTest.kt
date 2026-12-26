@@ -5,12 +5,14 @@ import android.content.Intent
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.widget.Switch
 import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -66,6 +68,25 @@ class MainActivityTest : LauncherTest() {
         swipe(700f, 1200f)
         assertFalse(drawerVisible)
         assertEquals(1, FakeStatusBar.opened)
+
+        fun toggle() {
+            controller.pause().stop()
+            val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+            settings.get().findViewById<Switch>(R.id.swipe_down).performClick()
+            settings.pause().stop().destroy()
+            controller.restart().start().resume()
+            idle()
+        }
+        toggle()
+        swipe(600f, 900f)
+        assertEquals("turned off", 1, FakeStatusBar.opened)
+        swipe(1200f, 700f)
+        assertTrue(drawerVisible)
+        swipe(700f, 1200f)
+        assertFalse("still closes the drawer", drawerVisible)
+        toggle()
+        swipe(600f, 900f)
+        assertEquals(2, FakeStatusBar.opened)
     }
 
     @Test fun systemSwipeUpDoesNotOpenTheDrawer() {

@@ -37,6 +37,7 @@
     <string name="icon_size">Icon size</string>
     <string name="notifications">Notifications</string>
     <string name="no_notifications">No notifications</string>
+    <string name="swipe_down">Swipe down to open system notifications</string>
     <string name="notification_access">Notification access</string>
     <string name="notification_access_needed">To show notifications here and their number on app icons, Silent Launcher needs notification access. Notifications are never stored and never leave this device.</string>
     <string name="notification_access_allow">Allow access</string>

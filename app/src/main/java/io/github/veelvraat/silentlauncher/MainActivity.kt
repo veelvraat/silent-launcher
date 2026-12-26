@@ -235,7 +235,7 @@ class MainActivity : Activity(), HomeScreen.Host {
                 val vertical = abs(up) > abs(event.x - downX)
                 val released = event.actionMasked == MotionEvent.ACTION_UP
                 val open = !drawerOpen && up > OPEN_DISTANCE_DP * density
-                val notifications = !drawerOpen && -up > OPEN_DISTANCE_DP * density
+                val notifications = !drawerOpen && homeScreen.config.swipeDown && -up > OPEN_DISTANCE_DP * density
                 val close = drawerOpen && released && -up > CLOSE_DISTANCE_DP * density
                 if (vertical && (open || notifications || close)) {
                     swipeDone = true
