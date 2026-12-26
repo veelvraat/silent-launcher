@@ -45,6 +45,20 @@ class PageLayout(context: Context) : ViewGroup(context) {
         requestLayout()
     }
 
+    /** Replaces the children, without touching those that are already here. */
+    fun show(items: List<Pair<HomeItem, View>>) {
+        val wanted = items.map { it.second }.toSet()
+        children().filter { it !in wanted }.forEach(::removeView)
+        for ((item, view) in items) {
+            if (view.parent === this) {
+                if (view.item != item) view.layoutParams = Cells(item)
+            } else {
+                (view.parent as? ViewGroup)?.removeView(view)
+                addView(view, Cells(item))
+            }
+        }
+    }
+
     fun childAt(x: Float, y: Float): View? {
         val cx = (x / cellWidth).toInt()
         val cy = (y / cellHeight).toInt()

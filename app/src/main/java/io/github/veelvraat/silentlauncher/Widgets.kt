@@ -11,7 +11,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.view.ViewGroup
 import kotlin.math.ceil
 
 /** Connects widgets to the system: pick, ask for permission, configure, then place. */
@@ -47,9 +46,7 @@ class Widgets(private val activity: Activity, private val home: HomeScreen) {
         if (info == null) return null
         // After restoring a backup, an id may belong to another widget.
         if (info.provider != ComponentName.unflattenFromString(item.provider.component)) return null
-        val view = views.getOrPut(item.widgetId) { host.createView(activity.applicationContext, item.widgetId, info) }
-        (view.parent as? ViewGroup)?.removeView(view)
-        return view
+        return views.getOrPut(item.widgetId) { host.createView(activity.applicationContext, item.widgetId, info) }
     }
 
     fun forgetViewsExcept(config: LauncherConfig) = views.keys.retainAll(config.widgets.map { it.widgetId }.toSet())
