@@ -142,6 +142,8 @@ class MainActivity : Activity(), HomeScreen.Host {
     override fun onStart() {
         super.onStart()
         homeScreen.onStart()
+        // The settings screen may have changed it.
+        window.hideStatusBar(homeScreen.config.hideStatusBar)
     }
 
     /** The system does not always recreate the activity for a new size, but the layout depends on it. */
@@ -393,9 +395,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         home.padForSystemBars()
         findViewById<View>(R.id.editor).padForSystemBars()
         drawer.padForSystemBars(keyboard = true)
-        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
-        else window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        window.drawBehindSystemBars()
     }
 
     private companion object {

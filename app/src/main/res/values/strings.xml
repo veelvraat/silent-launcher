@@ -67,4 +67,5 @@
     <string name="import_done">Settings loaded</string>
     <string name="import_failed">This is not a valid settings file</string>
     <string name="system">System</string>
+    <string name="hide_status_bar">Hide the status bar</string>
 </resources>

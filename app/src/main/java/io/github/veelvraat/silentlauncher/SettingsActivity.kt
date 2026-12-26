@@ -95,6 +95,11 @@ class SettingsActivity : Activity() {
                 enableGrid()
             }
         }
+        findViewById<Switch>(R.id.hide_status_bar).apply {
+            setOnCheckedChangeListener(null)
+            isChecked = config.hideStatusBar
+            setOnCheckedChangeListener { _, checked -> save(config.copy(hideStatusBar = checked)) }
+        }
         enableGrid()
     }
 

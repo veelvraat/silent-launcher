@@ -62,7 +62,7 @@ class LayoutTest {
             listOf(Page(listOf(app("a", 1, 2, WORK), widget(0, 3, 3, 2))), Page(), Page(listOf(app("Żółw", 0, 0)))),
             notificationRules = listOf(NotificationRule(PackageId("app.a", WORK), "A", true), NotificationRule(PackageId("b", PERSONAL), "B", false)),
         )
-        val layouts = Layouts().with(phone, config).with(unfolded, config.copy(columns = 9, locked = true))
+        val layouts = Layouts().with(phone, config).with(unfolded, config.copy(columns = 9, locked = true, hideStatusBar = true))
         assertEquals(layouts, Layouts.fromJson(layouts.toJson(withWidgetIds = true)))
         val imported = Layouts.fromJson(layouts.toJson(withWidgetIds = false))
         assertEquals("not connected, but still the same widget", listOf(-1, -1), imported.widgets.map { it.widgetId })
@@ -143,9 +143,9 @@ class LayoutTest {
     @Test fun lockAndRulesAreSharedWithoutSavingALayout() {
         val rule = NotificationRule(PackageId("a", PERSONAL), "A", true)
         val before = Layouts().with(phone, icons)
-        val all = before.with(unfolded, before.forScreen(unfolded).copy(locked = true, notificationRules = listOf(rule)))
+        val all = before.with(unfolded, before.forScreen(unfolded).copy(locked = true, notificationRules = listOf(rule), hideStatusBar = true))
         assertFalse(all.isSaved(unfolded))
-        assertEquals(icons.copy(locked = true, notificationRules = listOf(rule)), all.forScreen(phone))
+        assertEquals(icons.copy(locked = true, notificationRules = listOf(rule), hideStatusBar = true), all.forScreen(phone))
     }
 
     @Test fun pagesAreTheSameOnAllScreens() {
