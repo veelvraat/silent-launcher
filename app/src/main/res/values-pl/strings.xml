@@ -45,6 +45,8 @@
     <string name="mark_important">Ważna: pokazuj na początku</string>
     <string name="mark_normal">Już nie jest ważna</string>
     <string name="mark_hidden">Nieważna: nie pokazuj</string>
+    <string name="notification_details">Pokaż szczegóły</string>
+    <string name="notification_gone">Tego powiadomienia już nie ma</string>
     <string name="hidden_done">Ukryto. Możesz to cofnąć w ustawieniach.</string>
     <string name="rule_important">Ważne</string>
     <string name="rule_normal">Zwykłe</string>

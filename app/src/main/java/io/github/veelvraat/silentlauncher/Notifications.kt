@@ -77,6 +77,9 @@ object Notifications {
         onChanged?.invoke()
     }
 
+    /** Read from the system each time, so that nothing more is kept. Null when the notification is gone. */
+    fun details(entry: NotificationEntry): String? = service?.details(entry.key)
+
     /** Removes it from the system too, and the summary of its group when nothing else is left there. */
     fun dismiss(entry: NotificationEntry) {
         val service = service ?: return
@@ -110,6 +113,12 @@ class NotificationListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) = Notifications.remove(sbn.key)
 
     override fun onNotificationRankingUpdate(rankingMap: RankingMap?) = Notifications.update { it.ranked(rankingMap) }
+
+    fun details(key: String): String? {
+        val sbn = getActiveNotifications(arrayOf(key))?.firstOrNull() ?: return null
+        val ranking = Ranking()
+        return describe(sbn, ranking.takeIf { currentRanking?.getRanking(key, it) == true })
+    }
 
     /** Null for what is not a message to read: music, calls, downloads and other running tasks. */
     private fun entry(sbn: StatusBarNotification, rankingMap: RankingMap?): NotificationEntry? {

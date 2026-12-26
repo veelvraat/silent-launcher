@@ -12,7 +12,8 @@ Home screens:
 - Long-press the background to edit pages: add them with the + tiles, drag to reorder,
   add widgets, change the wallpaper and open the settings. Long-press a widget and let go to resize it.
 - Swipe right from the first page to see your notifications. Tap one to open it, double-tap to dismiss it. The button next to each one opens the
-  app's notification settings, or marks the app as important (shown first) or unimportant (not shown).
+  app's notification settings, marks the app as important (shown first) or unimportant (not shown), or shows
+  everything that Android tells about the notification.
   App icons on pages show the number of notifications. The settings list all marked apps.
 - Every screen size and orientation has its own grid, icons and widgets, so a foldable can look different
   when it is unfolded, and again when it is turned. A new screen shows a copy of the most similar one until you

@@ -9,6 +9,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
@@ -112,6 +113,7 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
             R.string.notification_settings,
             if (important) R.string.mark_normal else R.string.mark_important,
             R.string.mark_hidden,
+            R.string.notification_details,
         )
         AlertDialog.Builder(activity)
             .setTitle(row.label)
@@ -123,9 +125,24 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
                         home.update { it.withRule(app, row.label, false) }
                         activity.toast(R.string.hidden_done)
                     }
+                    3 -> showDetails(row)
                 }
             }
             .show()
+    }
+
+    private fun showDetails(row: Row) {
+        val details = Notifications.details(row.entry) ?: return activity.toast(R.string.notification_gone)
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(row.label)
+            .setMessage(details)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+        dialog.findViewById<TextView>(android.R.id.message).apply {
+            typeface = Typeface.MONOSPACE
+            textSize = 12f
+            setTextIsSelectable(true)
+        }
     }
 
     private fun openSettings(row: Row) {
