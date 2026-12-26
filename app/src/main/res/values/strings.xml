@@ -46,6 +46,8 @@
     <string name="mark_important">Important: show first</string>
     <string name="mark_normal">No longer important</string>
     <string name="mark_hidden">Unimportant: do not show</string>
+    <string name="notification_details">Show details</string>
+    <string name="notification_gone">This notification is gone</string>
     <string name="hidden_done">Hidden. You can undo this in the settings.</string>
     <string name="rule_important">Important</string>
     <string name="rule_normal">Normal</string>

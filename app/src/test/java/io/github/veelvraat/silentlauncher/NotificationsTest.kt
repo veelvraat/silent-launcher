@@ -2,8 +2,10 @@ package io.github.veelvraat.silentlauncher
 
 import android.app.Notification
 import android.app.PendingIntent
+import android.app.Person
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Bundle
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
@@ -25,6 +27,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowToast
 import java.util.concurrent.TimeUnit
 
 class NotificationsTest : LauncherTest() {
@@ -277,6 +280,45 @@ class NotificationsTest : LauncherTest() {
         assertTrue(Notifications.all.isEmpty())
         service.onListenerDisconnected()
         assertFalse(Notifications.isConnected)
+    }
+
+    @Test @Config(sdk = [33, 36]) fun detailsShowEverythingInTheNotification() {
+        startWithIcons()
+        val service = Robolectric.buildService(NotificationListener::class.java).create().get()
+        val person = Person.Builder().setName("Anna").build()
+        val open = PendingIntent.getActivity(context, 0, Intent("open.it"), PendingIntent.FLAG_IMMUTABLE)
+        val notification = Notification.Builder(context, "chat").setSmallIcon(R.drawable.ic_add)
+            .setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true).setContentIntent(open)
+            .setStyle(Notification.MessagingStyle(person).addMessage("Cześć\nco słychać?", 1000L, person))
+            .addAction(Notification.Action.Builder(null, "Odpowiedz", open).build())
+            .build()
+        @Suppress("DEPRECATION")
+        val sbn = StatusBarNotification(
+            "app.mapy", "app.mapy", 7, "tag", 1000, 0, 0, notification, Process.myUserHandle(), 5L
+        )
+        shadowOf(service).addActiveNotification(sbn)
+        service.onListenerConnected()
+        swipeRight()
+        choose(0, 3)
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        val text = dialog.findViewById<TextView>(android.R.id.message).text.toString()
+        for (part in listOf(
+            "packageName: app.mapy", "tag: tag", "channelId: chat", "category: msg", "(AUTO_CANCEL)",
+            "contentIntent: PendingIntent of ${context.packageName}", "title: Odpowiedz", "android.messages[0]",
+            "text: Cześć\n      co słychać?", "sender: Anna", "Person Anna",
+        )) assertTrue(part, part in text)
+        dialog.dismiss()
+
+        service.cancelNotification(sbn.key)
+        choose(0, 3)
+        assertEquals("Tego powiadomienia już nie ma", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun nestedExtrasAreIndented() {
+        val sbn = posted(1, "Tytuł")
+        sbn.notification.extras.putBundle("own", Bundle().apply { putIntArray("numbers", intArrayOf(1, 2)) })
+        val text = describe(sbn, null)
+        assertTrue(text, "android.title: Tytuł" in text && "own\n    numbers: [1, 2]" in text)
     }
 
     @Test fun accessIsReadFromTheSystemSetting() {
