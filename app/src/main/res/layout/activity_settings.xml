@@ -38,6 +38,7 @@
         <TextView android:id="@+id/import_settings" style="@style/SettingAction" android:text="@string/import_settings" />
 
         <TextView style="@style/SettingHeader" android:text="@string/system" />
+        <Switch android:id="@+id/hide_status_bar" style="@style/SettingRow" android:text="@string/hide_status_bar" />
         <TextView android:id="@+id/change_launcher" style="@style/SettingAction" android:text="@string/change_launcher" />
     </LinearLayout>
 </ScrollView>

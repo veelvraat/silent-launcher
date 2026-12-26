@@ -7,12 +7,14 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import android.os.UserHandle
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.WindowInsets
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
@@ -442,6 +444,30 @@ class HomeScreenTest : LauncherTest() {
     }
 
     // Settings
+
+    @Test fun statusBarIsHiddenAndShownAgain() {
+        startWith(emptyList())
+        @Suppress("DEPRECATION")
+        fun isHidden() = if (Build.VERSION.SDK_INT >= 30) {
+            !activity.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.statusBars())
+        } else {
+            activity.window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_FULLSCREEN != 0
+        }
+        fun toggle() {
+            controller.pause().stop()
+            val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+            settings.get().findViewById<Switch>(R.id.hide_status_bar).performClick()
+            settings.pause().stop().destroy()
+            controller.restart().start().resume()
+            idle()
+        }
+        assertFalse(isHidden())
+        toggle()
+        assertTrue(config.hideStatusBar)
+        assertTrue(isHidden())
+        toggle()
+        assertFalse(isHidden())
+    }
 
     @Test fun settingsChangeTheHomeScreen() {
         startWith(listOf(app("Mapy", 3, 5)))

@@ -51,8 +51,9 @@ data class LauncherConfig(
     val iconSize: Int = 48,
     val pages: List<Page> = listOf(Page()),
     /** Pages cannot be edited, only used. */
-    val locked: Boolean = false, // This and the rules below are the same on all screens.
+    val locked: Boolean = false, // This and everything below is the same on all screens.
     val notificationRules: List<NotificationRule> = emptyList(),
+    val hideStatusBar: Boolean = false,
 ) {
     val widgets get() = pages.flatMap { it.items }.filterIsInstance<WidgetItem>()
 
