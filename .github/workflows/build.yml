@@ -26,7 +26,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
+      # Not the cache of setup-java: it starts empty after every change to a build file, such as a new version
+      # number, and downloading everything again often hits the rate limit of Maven Central.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Test, lint and build
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease --console=plain
       - name: Upload reports
