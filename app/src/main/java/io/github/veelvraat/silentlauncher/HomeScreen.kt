@@ -120,22 +120,23 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         editor.open()
     }
 
-    /** Rebuilds the pages. Widget views are kept, so they do not flicker or lose their state. */
+    /**
+     * Updates the pages, also whenever any app on the phone changes. Widgets that stay on their page are not
+     * detached even for a moment, because some would flicker or load their content again.
+     */
     fun render() {
         badges = badgeCounts(Notifications.all, config)
         while (workspace.pageCount > config.pages.size) workspace.removeViewAt(workspace.childCount - 1)
         while (workspace.pageCount < config.pages.size) workspace.addView(PageLayout(activity))
-        for (i in config.pages.indices) workspace.page(i).removeAllViews()
         config.pages.forEachIndexed { i, page ->
             val layout = workspace.page(i)
             layout.configure(config)
-            for (item in page.items) {
-                val view = when (item) {
+            layout.show(page.items.map { item ->
+                item to when (item) {
                     is AppItem -> iconView(item)
                     is WidgetItem -> widgets.viewFor(item) ?: missingWidgetView(i, item)
                 }
-                layout.addView(view, PageLayout.Cells(item))
-            }
+            })
         }
         drag?.hideSource()
         widgets.forgetViewsExcept(config)

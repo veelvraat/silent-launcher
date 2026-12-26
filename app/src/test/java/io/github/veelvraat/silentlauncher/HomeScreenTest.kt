@@ -17,6 +17,7 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -342,6 +343,31 @@ class HomeScreenTest : LauncherTest() {
         drag(grab, grab.first to grab.second + workspace.current().cellHeight)
         assertEquals(widget.y + 1, config.widgets.single().y)
         assertTrue(workspace.current().childFor(config.widgets.single()) is AppWidgetHostView)
+    }
+
+    @Test fun widgetStaysAttachedWhenPagesAreUpdated() {
+        installClock()
+        startWith(listOf(app("Mapy", 0, 0)))
+        pickClock()
+        val widget = config.widgets.single()
+        val view = workspace.current().childFor(widget)!!
+        var detached = 0
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) { detached++ }
+        })
+        val icon = workspace.current().childFor(app("Mapy", 0, 0))
+        launcherApps.notifyPackageAdded("app.mapy")
+        // The apps are loaded in the background.
+        for (attempt in 1..100) {
+            idle()
+            if (workspace.current().childFor(app("Mapy", 0, 0)) !== icon) break
+            Thread.sleep(20)
+        }
+        assertEquals(0, detached)
+        assertSame(view, workspace.current().childFor(widget))
+        assertNotSame(icon, workspace.current().childFor(app("Mapy", 0, 0)))
+        assertEquals(2, workspace.current().childCount)
     }
 
     @Test fun widgetWithoutPermissionAsksAndCancelLeavesNothing() {
