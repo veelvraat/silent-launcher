@@ -2,7 +2,7 @@
 A very minimalistic and simple launcher for Android
 
 Swipe up on the home screen to open the app drawer: a focused search box, two rows of
-recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically. Swipe down to open the system notifications.
+recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically. Swipe down to open the system notifications; the settings can turn this off.
 
 Home screens:
 
@@ -17,7 +17,7 @@ Home screens:
   App icons on pages show the number of notifications. The settings list all marked apps.
 - Every screen size and orientation has its own grid, icons and widgets, so a foldable can look different
   when it is unfolded, and again when it is turned. A new screen shows a copy of the most similar one until you
-  change something on it. The number and order of pages, the lock, the hidden status bar and the marked apps are the same everywhere.
+  change something on it. The number and order of pages, the lock, the hidden status bar, the swipe down and the marked apps are the same everywhere.
 - The settings lock the layout, change the grid, icon labels and icon size, hide the status bar,
   and export or import everything as JSON.
 

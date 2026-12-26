@@ -36,6 +36,7 @@
     <string name="icon_size">Rozmiar ikon</string>
     <string name="notifications">Powiadomienia</string>
     <string name="no_notifications">Brak powiadomień</string>
+    <string name="swipe_down">Przeciągnięcie w dół otwiera powiadomienia systemu</string>
     <string name="notification_access">Dostęp do powiadomień</string>
     <string name="notification_access_needed">Aby pokazywać tu powiadomienia, a ich liczbę na ikonach aplikacji, Silent Launcher potrzebuje dostępu do powiadomień. Powiadomienia nie są zapisywane i nie opuszczają tego urządzenia.</string>
     <string name="notification_access_allow">Zezwól na dostęp</string>
