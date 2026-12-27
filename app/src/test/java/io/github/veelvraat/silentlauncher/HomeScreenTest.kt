@@ -24,6 +24,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Robolectric
@@ -42,6 +43,7 @@ import java.io.ByteArrayOutputStream
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 import org.robolectric.shadows.ShadowPopupMenu
+import org.robolectric.util.ReflectionHelpers
 
 /** Robolectric does not support binding for a profile. */
 @Implements(AppWidgetManager::class)
@@ -342,6 +344,83 @@ class HomeScreenTest : LauncherTest() {
         release(target)
         assertEquals(listOf(app("Poczta", 2, 4, WORK)), config.pages[0].items)
         assertTrue(launcherApps.started.isEmpty())
+    }
+
+    private val menuItems get() = ShadowPopupMenu.getLatestPopupMenu().menu
+        .let { menu -> (0 until menu.size()).map { menu.getItem(it).title.toString() } }
+
+    /** What a tap does; the items have no ids to find them by. */
+    private fun pick(position: Int) {
+        ReflectionHelpers.callInstanceMethod<Boolean>(ShadowPopupMenu.getLatestPopupMenu().menu.getItem(position), "invoke")
+    }
+
+    private fun menuIsOpen() = shadowOf(ShadowPopupMenu.getLatestPopupMenu()).isShowing
+
+    @Test fun holdingAnIconShowsItsShortcuts() {
+        addShortcut("Anna", 1)
+        val second = addShortcut("Bartek", 0)
+        addShortcut("Nowa wiadomość", 0, fixed = true)
+        startWith(listOf(app("Mapy", 0, 0)))
+        pressLong(cell(0, 0))
+        release(cell(0, 0))
+        assertTrue(menuIsOpen())
+        assertEquals(listOf("Nowa wiadomość", "Bartek", "Anna"), menuItems)
+        assertEquals(listOf(app("Mapy", 0, 0)), config.pages[0].items)
+        pick(1)
+        assertSame(second, launcherApps.startedShortcuts.single())
+        assertEquals(1, RecentApps(context).keys().size)
+        assertTrue(launcherApps.started.isEmpty())
+    }
+
+    @Test fun draggingAnIconClosesItsShortcuts() {
+        addShortcut("Anna", 0)
+        startWith(listOf(app("Mapy", 0, 0)))
+        drag(cell(0, 0), cell(2, 2))
+        assertFalse(menuIsOpen())
+        assertEquals(listOf(app("Mapy", 2, 2)), config.pages[0].items)
+    }
+
+    @Test fun lockedLayoutStillShowsShortcutsAndLeadsToTheEditor() {
+        addShortcut("Anna", 0)
+        store.save(LauncherConfig(locked = true, pages = listOf(Page(listOf(app("Mapy", 0, 0))))))
+        start()
+        drag(cell(0, 0), cell(2, 2))
+        assertEquals(listOf(app("Mapy", 0, 0)), config.pages[0].items)
+        assertFalse(editorVisible)
+        assertEquals(listOf("Anna", "Tapeta i ustawienia"), menuItems)
+        pick(1)
+        assertTrue(editorVisible)
+    }
+
+    @Test fun shortcutsAreMissingWithoutPermissionOrForAPausedProfile() {
+        addShortcut("Anna", 0)
+        startWith(listOf(app("Mapy", 0, 0)))
+        launcherApps.isDefault = false
+        pressLong(cell(0, 0))
+        release(cell(0, 0))
+        assertNull(ShadowPopupMenu.getLatestPopupMenu())
+        launcherApps.isDefault = true
+        launcherApps.isPaused = true
+        pressLong(cell(0, 0))
+        release(cell(0, 0))
+        assertNull(ShadowPopupMenu.getLatestPopupMenu())
+    }
+
+    @Test fun drawerShowsShortcutsAboveUninstallAndHomeClosesThem() {
+        addWorkProfile()
+        val shortcut = addShortcut("Nowy list", 0, user = work)
+        startWith(emptyList())
+        swipe(1200f, 700f)
+        search.setText("poczta")
+        idle()
+        list.findViewHolderForAdapterPosition(0)!!.itemView.performLongClick()
+        assertEquals(listOf("Nowy list", "Odinstaluj"), menuItems)
+        pick(0)
+        assertSame(shortcut, launcherApps.startedShortcuts.single())
+        list.findViewHolderForAdapterPosition(0)!!.itemView.performLongClick()
+        assertTrue(menuIsOpen())
+        controller.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        assertFalse(menuIsOpen())
     }
 
     @Test fun appIsUninstalledFromTheDrawer() {

@@ -12,6 +12,7 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.hypot
@@ -22,6 +23,9 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     interface Host {
         val appList: AppList?
         fun launch(app: AppEntry)
+
+        /** A menu with the app's shortcuts, empty when it has none. More can be added before it is shown. */
+        fun appMenu(anchor: View, app: AppEntry): PopupMenu
 
         /** Sends the rest of the current touch gesture to the handler instead of the views. */
         fun captureGesture(handler: (MotionEvent) -> Unit)
@@ -231,15 +235,24 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         val page = workspace.current()
         val view = page.childAt(x, y)
         workspace.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        val item = (view?.layoutParams as? PageLayout.Cells)?.item
+        val menu = if (view != null && item is AppItem) shortcutMenu(view, item) else null
         // When locked, every long press leads to the editor, so that the settings are always within reach.
-        if (view == null || config.locked) {
+        if (view == null || item == null || config.locked) {
             host.captureGesture {}
-            openEditor()
+            if (menu == null) return openEditor()
+            menu.menu.add(R.string.wallpaper_and_settings).setOnMenuItemClickListener { openEditor(); true }
+            menu.show()
             return
         }
-        val item = (view.layoutParams as PageLayout.Cells).item
         val origin = page.windowPosition()
-        startDrag(item, pageIndex, view, origin[0] + x, origin[1] + y)
+        startDrag(item, pageIndex, view, origin[0] + x, origin[1] + y, menu)
+        menu?.show()
+    }
+
+    private fun shortcutMenu(view: View, item: AppItem): PopupMenu? {
+        val app = host.appList?.byId?.get(item.app) ?: return null
+        return host.appMenu(view, app).takeIf { it.menu.size() > 0 }
     }
 
     /** Starts dragging an app from the drawer to the current page. */
@@ -248,9 +261,10 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         startDrag(AppItem(app.id, app.label), null, null, x, y)
     }
 
-    private fun startDrag(item: HomeItem, fromPage: Int?, source: View?, x: Float, y: Float) {
+    /** The menu stays open only as long as the finger does not move the item. */
+    private fun startDrag(item: HomeItem, fromPage: Int?, source: View?, x: Float, y: Float, menu: PopupMenu? = null) {
         drag?.finish(commit = false)
-        val current = Drag(item, fromPage, source, x, y)
+        val current = Drag(item, fromPage, source, x, y, menu)
         drag = current
         host.captureGesture { event ->
             when (event.actionMasked) {
@@ -267,6 +281,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         private val source: View?,
         private val startX: Float,
         private val startY: Float,
+        private val menu: PopupMenu?,
     ) {
         private val shadow: View
         private val grabX: Float
@@ -329,6 +344,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
                 val slop = ViewConfiguration.get(activity).scaledTouchSlop
                 if (hypot(x - startX, y - startY) <= slop) return
                 moved = true
+                menu?.dismiss()
             }
             removeZone.visibility = View.VISIBLE
             overRemove = y < removeZone.windowPosition()[1] + removeZone.height && removeZone.height > 0
