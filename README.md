@@ -1,5 +1,5 @@
 # silent-launcher
-A very minimalistic and simple launcher for Android
+A very minimalistic and simple launcher for Android. How it works, with pictures: https://veelvraat.github.io/silent-launcher/
 
 Swipe up on the home screen to open the app drawer: a focused search box, two rows of
 recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically. Swipe down to open the system notifications; the settings can turn this off.
