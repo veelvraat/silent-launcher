@@ -2,12 +2,14 @@ package io.github.veelvraat.silentlauncher
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.LauncherApps
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -20,15 +22,18 @@ import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.PopupMenu
 import android.window.OnBackInvokedDispatcher
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /** The launcher: home screen pages, and a drawer with all apps that opens with a swipe up. */
 class MainActivity : Activity(), HomeScreen.Host {
@@ -98,7 +103,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         list = findViewById(R.id.list)
 
         columns = drawerColumns(resources.configuration)
-        adapter = DrawerAdapter(columns, ::launch, ::dragFromDrawer) { work -> workTab = work; render() }
+        adapter = DrawerAdapter(columns, ::launch, ::holdInDrawer) { work -> workTab = work; render() }
         list.adapter = adapter
         list.layoutManager = GridLayoutManager(this, columns).apply { spanSizeLookup = adapter.spans }
 
@@ -278,14 +283,41 @@ class MainActivity : Activity(), HomeScreen.Host {
         gestureHandler = handler
     }
 
-    /** Long press in the drawer: the app follows the finger to the home screen. */
-    private fun dragFromDrawer(app: AppEntry) {
+    /** Long press in the drawer: shows a menu, but when the finger moves, the app follows it to the home screen. */
+    private fun holdInDrawer(view: View, app: AppEntry) {
         list.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        if (homeScreen.config.locked) return toast(R.string.layout_locked)
-        val x = lastX
-        val y = lastY
-        closeDrawer()
-        homeScreen.startDragNew(app, x, y)
+        val menu = PopupMenu(this, view)
+        menu.menu.add(R.string.uninstall).setEnabled(app.canUninstall).setOnMenuItemClickListener {
+            uninstall(app)
+            true
+        }
+        menu.show()
+        val startX = lastX
+        val startY = lastY
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        captureGesture { event ->
+            if (event.actionMasked != MotionEvent.ACTION_MOVE) return@captureGesture
+            if (hypot(event.x - startX, event.y - startY) <= slop) return@captureGesture
+            menu.dismiss()
+            if (homeScreen.config.locked) {
+                gestureHandler = {}
+                toast(R.string.layout_locked)
+            } else {
+                closeDrawer()
+                homeScreen.startDragNew(app, event.x, event.y)
+            }
+        }
+    }
+
+    /** The system asks before it does anything. */
+    private fun uninstall(app: AppEntry) {
+        val request = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.component.packageName, null))
+            .putExtra(Intent.EXTRA_USER, app.user)
+        try {
+            startActivity(request)
+        } catch (_: ActivityNotFoundException) {
+            toast(R.string.launch_failed)
+        }
     }
 
     private fun openDrawer() {

@@ -12,6 +12,7 @@
     <string name="edit_pages">Edit pages</string>
     <string name="add_page_start">Add a page on the left</string>
     <string name="add_page_end">Add a page on the right</string>
+    <string name="uninstall">Uninstall</string>
     <string name="remove">Remove</string>
     <string name="remove_page">Remove page</string>
     <string name="remove_page_question">Remove this page with its icons and widgets?</string>
