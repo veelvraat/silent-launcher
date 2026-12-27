@@ -31,7 +31,7 @@ data class Expression(val text: String) {
     }
 
     companion object {
-        val SCOPES = listOf("StatusBarNotification", "Notification", "extras")
+        val SCOPES = listOf("StatusBarNotification", "Notification", "extras", "Ranking")
         private const val MAX_EXAMPLE = 60
 
         /** True for exactly this value, or for the same beginning when it is long. */

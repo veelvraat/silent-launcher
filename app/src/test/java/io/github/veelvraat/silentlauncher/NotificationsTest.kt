@@ -2,6 +2,7 @@ package io.github.veelvraat.silentlauncher
 
 import android.app.AlertDialog
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.PendingIntent
 import android.app.Person
 import android.content.ClipboardManager
@@ -12,6 +13,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
+import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 import android.view.MotionEvent
 import android.view.View
@@ -27,6 +29,7 @@ import org.junit.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoMoreInteractions
+import org.mockito.Mockito.`when`
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -381,6 +384,29 @@ class NotificationsTest : LauncherTest() {
         assertEquals("app.mapy", lines.fields()["StatusBarNotification.packageName"])
     }
 
+    @Test @Config(sdk = [33, 36]) fun rankingIsFilteredAndFollowsTheSystem() {
+        allow()
+        startWithIcons()
+        fun ranking(importance: Int, channel: String?) = mock(Ranking::class.java).also {
+            `when`(it.importance).thenReturn(importance)
+            `when`(it.channel).thenReturn(channel?.let { name -> NotificationChannel("id", name, 3) })
+        }
+        val fields = describe(posted(1, "a"), ranking(2, "Promocje")).fields()
+        assertEquals("2 (LOW)", fields["Ranking.importance"])
+        assertTrue(Expression("+Ranking.channel.name~^Promo").let { it.isValid && it.matches(fields) })
+        assertEquals("extras.android.title", describe(posted(1, "a"), null).first { it.value == "a" }.path)
+
+        store.save(store.load().copy(filters = listOf(NotificationFilter(listOf(Expression("+Ranking.importance~^[12] ")), false))))
+        controller.pause().stop()
+        controller.restart().start().resume()
+        Notifications.put(entry(mapy, "a", 1).copy(fields = mapOf("Ranking.importance" to "3 (DEFAULT)")))
+        swipeRight()
+        assertEquals(listOf("a"), titles())
+        Notifications.update { it.copy(fields = mapOf("Ranking.importance" to "2 (LOW)")) }
+        idle()
+        assertEquals(0, shown.adapter!!.itemCount)
+    }
+
     @Test fun expressions() {
         val fields = mapOf("extras.android.title" to "Wyprzedaż (-50%)\nteraz", "Notification.category" to "promo")
         fun check(text: String) = Expression(text).let { if (it.isValid) it.matches(fields) else null }
@@ -391,7 +417,7 @@ class NotificationsTest : LauncherTest() {
         assertEquals(false, check("+Notification.category~^pro$"))
         assertEquals("missing", false, check("+extras.android.text~"))
         assertEquals("missing", true, check("-extras.android.text~"))
-        for (text in listOf("", "+", "extras.a~b", "+extras.a", "+extras.~b", "+extras~b", "+Ranking.rank~1", "+extras.a~(b")) {
+        for (text in listOf("", "+", "extras.a~b", "+extras.a", "+extras.~b", "+extras~b", "+Other.rank~1", "+extras.a~(b")) {
             assertEquals(text, null, check(text))
         }
         for (value in listOf("a.b|c\\d [x] {1} (?) ^$ *+\nend", "", "y".repeat(59) + "😀 long")) {

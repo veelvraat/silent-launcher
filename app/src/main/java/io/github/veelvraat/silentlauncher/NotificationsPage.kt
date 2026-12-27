@@ -162,7 +162,9 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
                 override fun getNewListSize() = new.size
                 override fun areItemsTheSame(a: Int, b: Int) = old[a].entry.key == new[b].entry.key
                 override fun areContentsTheSame(a: Int, b: Int) =
-                    old[a].entry == new[b].entry && old[a].app === new[b].app && old[a].label == new[b].label
+                    // The ranking changes often, but only the filters look at the fields.
+                    old[a].entry.copy(fields = emptyMap()) == new[b].entry.copy(fields = emptyMap()) &&
+                        old[a].app === new[b].app && old[a].label == new[b].label
             })
             rows = new
             val atTop = !list.canScrollVertically(-1)

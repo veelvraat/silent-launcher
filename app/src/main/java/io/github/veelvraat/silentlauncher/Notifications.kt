@@ -154,7 +154,11 @@ class NotificationListener : NotificationListenerService() {
         val ranking = Ranking()
         if (rankingMap?.getRanking(key, ranking) != true) return this
         // The system groups loose notifications of one app by itself.
-        return copy(canBadge = ranking.canShowBadge(), group = ranking.overrideGroupKey ?: group)
+        return copy(
+            canBadge = ranking.canShowBadge(),
+            group = ranking.overrideGroupKey ?: group,
+            fields = fields.filterKeys { !it.startsWith("Ranking.") } + describe(ranking).fields(),
+        )
     }
 
     /** Apps can put objects there that only they can read. */

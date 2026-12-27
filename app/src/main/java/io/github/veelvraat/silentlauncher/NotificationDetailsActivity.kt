@@ -41,7 +41,7 @@ class NotificationDetailsActivity : Activity() {
         for (line in lines) {
             val view = layoutInflater.inflate(R.layout.item_detail, list, false) as TextView
             view.text = line.toString()
-            if (line.path != null && line.value != null) {
+            if (line.value != null) {
                 view.setOnClickListener { add(Expression.forValue(line.path, line.value)) }
             }
             list.addView(view)
