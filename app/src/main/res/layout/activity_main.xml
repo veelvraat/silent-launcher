@@ -10,6 +10,24 @@
             <include layout="@layout/page_notifications" />
         </io.github.veelvraat.silentlauncher.Workspace>
 
+        <!-- Not clickable itself, so that swipes on it reach the pages. -->
+        <LinearLayout android:id="@+id/welcome" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal" android:layout_marginTop="16dp"
+            android:background="@drawable/card" android:orientation="vertical" android:paddingHorizontal="20dp"
+            android:paddingTop="20dp" android:paddingBottom="8dp" android:visibility="gone">
+            <TextView android:id="@+id/welcome_title" style="@style/WelcomeText"
+                android:text="@string/welcome" android:textSize="20sp" />
+            <TextView style="@style/WelcomeText" android:text="@string/welcome_up" />
+            <TextView style="@style/WelcomeText" android:text="@string/welcome_right" />
+            <TextView style="@style/WelcomeText" android:text="@string/welcome_down" />
+            <TextView style="@style/WelcomeText" android:text="@string/welcome_hold" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="end" android:orientation="horizontal">
+                <Button android:id="@+id/welcome_guide" style="@style/WelcomeButton" android:text="@string/guide" />
+                <Button android:id="@+id/welcome_close" style="@style/WelcomeButton" android:text="@string/close" />
+            </LinearLayout>
+        </LinearLayout>
+
         <io.github.veelvraat.silentlauncher.PageIndicator android:id="@+id/indicator"
             android:layout_width="match_parent" android:layout_height="24dp" android:layout_gravity="bottom" />
 
