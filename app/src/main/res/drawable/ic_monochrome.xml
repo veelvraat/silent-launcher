@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For themed icons, which have a single colour: the regex ^.* under the moon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.122" android:scaleY="0.122" android:translateX="22.28" android:translateY="23.50">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M342 80 A96 96 0 1 0 448 200 A77 77 0 0 1 342 80Z" />
+        <path android:strokeWidth="32" android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M90,400L192,196L294,400" />
+        <path android:strokeWidth="25" android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M412.0,334.0L412.0,394.0M386.0,349.0L438.0,379.0M386.0,379.0L438.0,349.0" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M350,376a18,18 0 1 1,-0.1 0z" />
+    </group>
+</vector>
