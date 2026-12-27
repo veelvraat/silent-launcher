@@ -7,11 +7,13 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.LauncherUserInfo
+import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Looper
 import android.os.Process
@@ -44,6 +46,25 @@ import java.util.concurrent.TimeUnit
 @Implements(LauncherApps::class)
 class FakeLauncherApps : ShadowLauncherApps() {
     val started = mutableListOf<Pair<ComponentName, UserHandle>>()
+    val shortcuts = mutableListOf<ShortcutInfo>()
+    val startedShortcuts = mutableListOf<ShortcutInfo>()
+    var isDefault = true
+    var isPaused = false
+
+    @Implementation
+    override fun hasShortcutHostPermission() = isDefault
+
+    @Implementation
+    override fun getShortcuts(query: LauncherApps.ShortcutQuery, user: UserHandle): List<ShortcutInfo> {
+        check(!isPaused)
+        return shortcuts.filter { it.userHandle == user }
+    }
+
+    @Implementation
+    fun getShortcutIconDrawable(shortcut: ShortcutInfo, density: Int): Drawable? = ColorDrawable(Color.MAGENTA)
+
+    @Implementation
+    override fun startShortcut(shortcut: ShortcutInfo, bounds: Rect?, options: Bundle?) { startedShortcuts += shortcut }
 
     @Implementation
     fun startMainActivity(component: ComponentName, user: UserHandle, bounds: Rect?, options: Bundle?) {
@@ -86,6 +107,17 @@ abstract class LauncherTest {
         `when`(info.getBadgedIcon(anyInt()))
             .thenReturn(ColorDrawable(Color.HSVToColor(floatArrayOf((name.hashCode() and 0xff) * 1.4f, .6f, .9f))))
         launcherApps.addActivity(user, info)
+    }
+
+    protected fun addShortcut(name: String, rank: Int, fixed: Boolean = false, user: UserHandle = personal): ShortcutInfo {
+        val info = mock(ShortcutInfo::class.java)
+        `when`(info.shortLabel).thenReturn(name)
+        `when`(info.rank).thenReturn(rank)
+        `when`(info.isEnabled).thenReturn(true)
+        `when`(info.isDeclaredInManifest).thenReturn(fixed)
+        `when`(info.userHandle).thenReturn(user)
+        launcherApps.shortcuts += info
+        return info
     }
 
     protected fun addWorkProfile() {

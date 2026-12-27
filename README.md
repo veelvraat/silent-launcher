@@ -11,7 +11,8 @@ The card stays until it is closed; the settings have a link to the same guide.
 Home screens:
 
 - The Home button or the system swipe up always returns to the first page.
-- Hold an app in the drawer to uninstall it, or keep holding and drag it to put it on a page. Drag icons and widgets to move them;
+- Hold an app in the drawer for its shortcuts, such as a new message, and to uninstall it, or keep holding and drag it to
+  put it on a page. Hold an icon on a page for the same shortcuts. Android shows them only to the default launcher. Drag icons and widgets to move them;
   hold them at the edge of the screen to change the page, or drop them at the top to remove them.
 - Long-press the background to edit pages: add them with the + tiles, drag to reorder,
   add widgets, change the wallpaper and open the settings. Long-press a widget and let go to resize it.

@@ -40,6 +40,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     private lateinit var launcherApps: LauncherApps
     private lateinit var repository: AppRepository
     private lateinit var recentApps: RecentApps
+    private lateinit var shortcuts: Shortcuts
     private lateinit var adapter: DrawerAdapter
     private lateinit var home: View
     private lateinit var store: ConfigStore
@@ -56,6 +57,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     private var columns = 4
     private var workTab = false
     private var drawerOpen = false
+    private var appMenu: PopupMenu? = null
 
     private var downX = 0f
     private var downY = 0f
@@ -104,6 +106,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         launcherApps = getSystemService(LauncherApps::class.java)
         repository = AppRepository(this)
         recentApps = RecentApps(this)
+        shortcuts = Shortcuts(this)
         home = findViewById(R.id.home)
         drawer = findViewById(R.id.drawer)
         search = findViewById(R.id.search)
@@ -183,6 +186,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     override fun onStop() {
         super.onStop()
         gestureHandler = null
+        appMenu?.dismiss()
         homeScreen.onStop()
         // Coming back from an app shows the home screen, not the drawer.
         closeDrawer(animate = false)
@@ -209,6 +213,7 @@ class MainActivity : Activity(), HomeScreen.Host {
 
     /** Closes whatever is open, the notifications too, but stays on the same page. */
     private fun goBack() {
+        appMenu?.dismiss()
         val wasOpen = homeScreen.cancelModes() || drawerOpen
         closeDrawer()
         if (!wasOpen) homeScreen.leaveNotifications()
@@ -293,7 +298,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     /** Long press in the drawer: shows a menu, but when the finger moves, the app follows it to the home screen. */
     private fun holdInDrawer(view: View, app: AppEntry) {
         list.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        val menu = PopupMenu(this, view)
+        val menu = appMenu(view, app)
         menu.menu.add(R.string.uninstall).setEnabled(app.canUninstall).setOnMenuItemClickListener {
             uninstall(app)
             true
@@ -314,6 +319,19 @@ class MainActivity : Activity(), HomeScreen.Host {
                 homeScreen.startDragNew(app, event.x, event.y)
             }
         }
+    }
+
+    override fun appMenu(anchor: View, app: AppEntry): PopupMenu {
+        val menu = PopupMenu(this, anchor)
+        for (shortcut in shortcuts.of(app)) {
+            menu.menu.add(shortcut.shortLabel).setIcon(shortcuts.icon(shortcut)).setOnMenuItemClickListener {
+                start(app) { shortcuts.start(shortcut) }
+                true
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 29) menu.setForceShowIcon(true)
+        appMenu = menu
+        return menu
     }
 
     /** The system asks before it does anything. */
@@ -385,9 +403,13 @@ class MainActivity : Activity(), HomeScreen.Host {
             if (query.isNotBlank() && results.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    override fun launch(app: AppEntry) {
+    override fun launch(app: AppEntry) = start(app) {
+        launcherApps.startMainActivity(app.component, app.user, null, null)
+    }
+
+    private fun start(app: AppEntry, action: () -> Unit) {
         try {
-            launcherApps.startMainActivity(app.component, app.user, null, null)
+            action()
             recentApps.add(app.key)
         } catch (_: RuntimeException) {
             // The app or profile may be gone, or blocked by the administrator.
