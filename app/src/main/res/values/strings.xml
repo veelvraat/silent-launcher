@@ -47,6 +47,13 @@
     <string name="mark_important">Important: show first</string>
     <string name="mark_normal">No longer important</string>
     <string name="mark_hidden">Unimportant: do not show</string>
+    <string name="hide_until">Hide until…</string>
+    <string name="hide_1_hour">+1 hour</string>
+    <string name="hide_4_hours">+4 hours</string>
+    <string name="hide_morning">Tomorrow morning, %1$s</string>
+    <string name="hide_tomorrow">Tomorrow, %1$s</string>
+    <string name="hide_custom">Custom…</string>
+    <string name="hide_done">Hidden. It will come back at the chosen time.</string>
     <string name="notification_details">Details and filter</string>
     <string name="notification_gone">This notification is gone</string>
     <string name="filter_hint">Tap a field to start a filter.</string>

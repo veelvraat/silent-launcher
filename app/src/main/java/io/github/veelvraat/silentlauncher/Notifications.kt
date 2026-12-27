@@ -87,6 +87,11 @@ object Notifications {
     /** Read from the system each time, so that nothing more is kept. Null when the notification is gone. */
     fun details(key: String): List<DetailLine>? = service?.details(key)
 
+    /** The system hides it everywhere, with the launcher running or not, and then shows it again as if it were new. */
+    fun hide(entry: NotificationEntry, forMillis: Long) {
+        service?.snoozeNotification(entry.key, forMillis)
+    }
+
     /** Removes it from the system too, and the summary of its group when nothing else is left there. */
     fun dismiss(entry: NotificationEntry) {
         val service = service ?: return

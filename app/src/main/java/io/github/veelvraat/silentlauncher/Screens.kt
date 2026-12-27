@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Point
 import android.os.Build
 import android.view.WindowManager
+import java.time.LocalTime
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -43,8 +44,8 @@ data class ScreenLayout(val screen: Screen?, val config: LauncherConfig)
  * The layouts of all screens the user has changed something on. Any other screen shows a copy of the most
  * similar one, made anew each time, so that a layout seen only once by accident never gets outdated.
  *
- * The number and order of pages are shared, and so are the lock, the notification rules and filters, the hidden status
- * bar and the swipe down. The configs in [saved] hold only the pages of these; [forScreen] fills in the others.
+ * The number and order of pages are shared, and so are the lock, the notification rules and filters, the times for
+ * hiding notifications, the hidden status bar and the swipe down. The configs in [saved] hold only the pages of these; [forScreen] fills in the others.
  */
 data class Layouts(
     val saved: List<ScreenLayout> = emptyList(),
@@ -53,6 +54,7 @@ data class Layouts(
     val hideStatusBar: Boolean = false,
     val swipeDown: Boolean = true,
     val filters: List<NotificationFilter> = emptyList(),
+    val hideTimes: List<LocalTime> = emptyList(),
 ) {
     val widgets get() = saved.flatMap { it.config.widgets }
 
@@ -68,7 +70,7 @@ data class Layouts(
         return (own ?: derived(screen))
             .copy(
                 locked = locked, notificationRules = notificationRules, hideStatusBar = hideStatusBar,
-                swipeDown = swipeDown, filters = filters,
+                swipeDown = swipeDown, filters = filters, hideTimes = hideTimes,
             )
     }
 
@@ -86,7 +88,7 @@ data class Layouts(
     fun with(screen: Screen, config: LauncherConfig): Layouts {
         val shared = copy(
             locked = config.locked, notificationRules = config.notificationRules, hideStatusBar = config.hideStatusBar,
-            swipeDown = config.swipeDown, filters = config.filters,
+            swipeDown = config.swipeDown, filters = config.filters, hideTimes = config.hideTimes,
         )
         return if (!isSaved(screen) && config == shared.forScreen(screen)) shared else shared.put(screen, config)
     }
@@ -113,6 +115,7 @@ data class Layouts(
     private fun put(screen: Screen, config: LauncherConfig): Layouts {
         val own = config.copy(
             locked = false, notificationRules = emptyList(), hideStatusBar = false, swipeDown = true, filters = emptyList(),
+            hideTimes = emptyList(),
         )
         val layout = ScreenLayout(screen, own)
         val index = saved.indexOfFirst { it.screen?.matches(screen) == true }
@@ -174,6 +177,7 @@ data class Layouts(
         .put("notificationFilters", JSONArray(filters.map {
             JSONObject().put("important", it.important).put("all", JSONArray(it.expressions.map(Expression::text)))
         }))
+        .put("hideTimes", JSONArray(hideTimes.map { it.toString() }))
         .toString(2)
 
     companion object {
@@ -204,6 +208,9 @@ data class Layouts(
                     val all = it.getJSONArray("all")
                     NotificationFilter((0 until all.length()).map { i -> Expression(all.getString(i)) }, it.getBoolean("important"))
                 }.distinct(),
+                hideTimes = json.optJSONArray("hideTimes")?.let { times ->
+                    recentTimes((0 until times.length()).mapNotNull { timeFromJson(times.optString(it)) })
+                }.orEmpty(),
             ).withDistinctWidgets()
         }
 

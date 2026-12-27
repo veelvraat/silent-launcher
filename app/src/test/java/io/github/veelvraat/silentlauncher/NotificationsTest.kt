@@ -5,8 +5,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.PendingIntent
 import android.app.Person
+import android.app.TimePickerDialog
 import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.DialogInterface
 import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
@@ -21,12 +23,15 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import java.time.LocalTime
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.clearInvocations
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockingDetails
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.Mockito.`when`
@@ -34,6 +39,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
 import java.util.concurrent.TimeUnit
 
@@ -144,6 +150,45 @@ class NotificationsTest : LauncherTest() {
         assertEquals(0, workspace.currentPage)
         activity.recreate()
         idle()
+    }
+
+    @Test fun notificationIsHiddenUntilATime() {
+        val service = mock(NotificationListener::class.java)
+        allow()
+        startWithIcons()
+        Notifications.connect(service, listOf(entry(mapy, "a", 1)))
+        swipeRight()
+        val hour = 3_600_000L
+        fun items() = shadowOf(ShadowAlertDialog.getLatestAlertDialog()).items.map { it.toString() }
+        /** What the service was asked for by the last choice. */
+        fun hiddenFor(action: () -> Unit): Long {
+            clearInvocations(service)
+            choose(0, 3)
+            action()
+            idle()
+            return mockingDetails(service).invocations.single { it.method.name == "snoozeNotification" }
+                .also { assertEquals("a", it.getArgument<String>(0)) }.getArgument(1)
+        }
+        fun hideFor(option: Int) = hiddenFor { shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(option) }
+        fun pick(hourOfDay: Int, minute: Int) = hiddenFor {
+            shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(items().lastIndex)
+            idle()
+            val picker = ShadowDialog.getLatestDialog() as TimePickerDialog
+            picker.updateTime(hourOfDay, minute)
+            picker.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        }
+        assertEquals(hour.toDouble(), hideFor(0).toDouble(), 5000.0)
+        assertEquals(4 * hour.toDouble(), hideFor(1).toDouble(), 5000.0)
+        assertTrue(hideFor(2) in 7 * hour..33 * hour)
+        choose(0, 3)
+        assertEquals(listOf("+1 godzina", "+4 godziny", "Jutro rano, 08:00", "Inna godzina…"), items())
+
+        for ((h, m) in listOf(6 to 15, 18 to 30, 6 to 15, 21 to 0)) assertTrue(pick(h, m) in 0..25 * hour)
+        assertEquals("the last two, each once", listOf(LocalTime.of(21, 0), LocalTime.of(6, 15)), store.load().hideTimes)
+        choose(0, 3)
+        assertEquals(6, items().size)
+        assertEquals(listOf("21:00", "06:15"), items().subList(3, 5).map { it.removePrefix("Jutro, ") })
+        assertTrue(hideFor(3) in 0..25 * hour)
     }
 
     @Test fun appsAreMarkedImportantHiddenAndRestored() {
@@ -306,7 +351,7 @@ class NotificationsTest : LauncherTest() {
         shadowOf(service).addActiveNotification(sbn)
         service.onListenerConnected()
         swipeRight()
-        choose(0, 3)
+        choose(0, 4)
         val intent = shadowOf(activity).nextStartedActivity
         fun open() = Robolectric.buildActivity(NotificationDetailsActivity::class.java, intent)
         var controller = open().setup()

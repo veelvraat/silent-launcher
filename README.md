@@ -14,6 +14,8 @@ Home screens:
 - Swipe right from the first page to see your notifications. Tap one to open it, double-tap to dismiss it. The button next to each one opens the
   app's notification settings, marks the app as important (shown first) or unimportant (not shown), or shows
   everything that Android tells about the notification.
+  "Hide until…" there hides a notification everywhere on the phone until the chosen time; the last two times you
+  picked yourself stay on the list.
   App icons on pages show the number of notifications. The settings list all marked apps.
 - Tap fields in these details to make a filter that marks matching notifications as important or hides them. All its
   expressions must be true. Each one is `[+-]path~regex`: `+` needs a match, `-` needs none, and a missing field never
