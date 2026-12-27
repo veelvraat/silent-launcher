@@ -102,7 +102,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         search = findViewById(R.id.search)
         list = findViewById(R.id.list)
 
-        columns = (resources.configuration.screenWidthDp / 84).coerceAtLeast(4)
+        columns = drawerColumns(resources.configuration)
         adapter = DrawerAdapter(columns, ::launch, ::holdInDrawer) { work -> workTab = work; render() }
         list.adapter = adapter
         list.layoutManager = GridLayoutManager(this, columns).apply { spanSizeLookup = adapter.spans }
@@ -154,8 +154,10 @@ class MainActivity : Activity(), HomeScreen.Host {
     /** The system does not always recreate the activity for a new size, but the layout depends on it. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (!currentScreen().matches(store.screen)) recreate()
+        if (!currentScreen().matches(store.screen) || drawerColumns(newConfig) != columns) recreate()
     }
+
+    private fun drawerColumns(of: Configuration) = (of.screenWidthDp / 84).coerceAtLeast(4)
 
     @Deprecated("The replacement needs AndroidX")
     override fun onRetainNonConfigurationInstance(): Any? = appList
