@@ -47,6 +47,13 @@
     <string name="mark_important">Ważna: pokazuj na początku</string>
     <string name="mark_normal">Już nie jest ważna</string>
     <string name="mark_hidden">Nieważna: nie pokazuj</string>
+    <string name="hide_until">Ukryj do…</string>
+    <string name="hide_1_hour">+1 godzina</string>
+    <string name="hide_4_hours">+4 godziny</string>
+    <string name="hide_morning">Jutro rano, %1$s</string>
+    <string name="hide_tomorrow">Jutro, %1$s</string>
+    <string name="hide_custom">Inna godzina…</string>
+    <string name="hide_done">Ukryto. Wróci o wybranej porze.</string>
     <string name="notification_details">Szczegóły i filtr</string>
     <string name="notification_gone">Tego powiadomienia już nie ma</string>
     <string name="filter_hint">Stuknij pole, aby zacząć tworzyć filtr.</string>

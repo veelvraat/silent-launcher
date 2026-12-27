@@ -1,5 +1,6 @@
 package io.github.veelvraat.silentlauncher
 
+import java.time.LocalTime
 import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,13 +62,15 @@ class LayoutTest {
         NotificationFilter(listOf(Expression("+extras.x~(broken")), false),
     )
 
+    private val hideTimes = listOf(LocalTime.of(18, 30), LocalTime.of(7, 5))
+
     @Test fun jsonKeepsEverythingButWidgetIds() {
         val config = LauncherConfig(
             5, 7, false, 60,
             listOf(Page(listOf(app("a", 1, 2, WORK), widget(0, 3, 3, 2))), Page(), Page(listOf(app("Żółw", 0, 0)))),
             notificationRules = listOf(NotificationRule(PackageId("app.a", WORK), "A", true), NotificationRule(PackageId("b", PERSONAL), "B", false)),
         )
-        val layouts = Layouts().with(phone, config).with(unfolded, config.copy(columns = 9, locked = true, hideStatusBar = true, swipeDown = false, filters = filters))
+        val layouts = Layouts().with(phone, config).with(unfolded, config.copy(columns = 9, locked = true, hideStatusBar = true, swipeDown = false, filters = filters, hideTimes = hideTimes))
         assertEquals(layouts, Layouts.fromJson(layouts.toJson(withWidgetIds = true)))
         val imported = Layouts.fromJson(layouts.toJson(withWidgetIds = false))
         assertEquals("not connected, but still the same widget", listOf(-1, -1), imported.widgets.map { it.widgetId })
@@ -172,5 +175,21 @@ class LayoutTest {
         assertTrue("on in files that do not know it", config.swipeDown)
         assertEquals(old, old.claimed(unfolded))
         assertEquals(12, old.forScreen(unfolded).columns)
+    }
+
+    @Test fun hideTimesAreReadFromTheFileAndCleaned() {
+        val json = Layouts(hideTimes = listOf(LocalTime.of(18, 30))).toJson(withWidgetIds = false)
+        assertTrue(json.contains("\"18:30\""))
+        val edited = json.replace("\"18:30\"", "\"noon\", \"25:00\", \"18:30\", \"18:30:20\", \"07:05\", \"09:00\"")
+        assertEquals(hideTimes, Layouts.fromJson(edited).hideTimes)
+        assertEquals("a file from an older version", emptyList<LocalTime>(), Layouts.fromJson(json.replace("hideTimes", "x")).hideTimes)
+    }
+
+    @Test fun hideTimeIsTodayOrTomorrow() {
+        val now = java.time.ZonedDateTime.of(2026, 3, 28, 18, 30, 0, 0, java.time.ZoneId.of("Europe/Warsaw"))
+        assertEquals("2026-03-28T19:00", now.next(LocalTime.of(19, 0)).toLocalDateTime().toString())
+        assertEquals("2026-03-29T18:30", now.next(LocalTime.of(18, 30)).toLocalDateTime().toString())
+        // The clocks change that night, so the morning comes an hour sooner.
+        assertEquals(12 * 60 + 30L, java.time.Duration.between(now, now.tomorrow(MORNING)).toMinutes())
     }
 }

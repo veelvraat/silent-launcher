@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.ActivityOptions
 import android.app.AlertDialog
 import android.app.PendingIntent
+import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -24,7 +26,10 @@ import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import java.text.DateFormat
+import java.time.Duration
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.util.Date
 
 /** The page to the left of the home screen: all notifications, with the important ones first. */
 class NotificationsPage(private val activity: Activity, private val home: HomeScreen, private val host: HomeScreen.Host) {
@@ -112,6 +117,7 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
             R.string.notification_settings,
             if (important) R.string.mark_normal else R.string.mark_important,
             R.string.mark_hidden,
+            R.string.hide_until,
             R.string.notification_details,
         )
         AlertDialog.Builder(activity)
@@ -124,11 +130,49 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
                         home.update { it.withRule(app, row.label, false) }
                         activity.toast(R.string.hidden_done)
                     }
-                    3 -> activity.startActivity(NotificationDetailsActivity.intent(activity, row.entry, row.label))
+                    3 -> chooseHideTime(row)
+                    4 -> activity.startActivity(NotificationDetailsActivity.intent(activity, row.entry, row.label))
                 }
             }
             .show()
     }
+
+    private fun chooseHideTime(row: Row) {
+        val now = ZonedDateTime.now()
+        val choices = listOf(
+            activity.getString(R.string.hide_1_hour) to { ZonedDateTime.now().plusHours(1) },
+            activity.getString(R.string.hide_4_hours) to { ZonedDateTime.now().plusHours(4) },
+            activity.getString(R.string.hide_morning, format(MORNING)) to { ZonedDateTime.now().tomorrow(MORNING) },
+        ) + home.config.hideTimes.map { time ->
+            val name = if (now.next(time).toLocalDate() == now.toLocalDate()) format(time)
+            else activity.getString(R.string.hide_tomorrow, format(time))
+            name to { ZonedDateTime.now().next(time) }
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.hide_until)
+            .setItems((choices.map { it.first } + activity.getString(R.string.hide_custom)).toTypedArray()) { _, choice ->
+                if (choice < choices.size) hide(row, choices[choice].second()) else pickHideTime(row)
+            }
+            .show()
+    }
+
+    private fun pickHideTime(row: Row) {
+        val start = LocalTime.now().plusHours(1)
+        val onPicked = TimePickerDialog.OnTimeSetListener { _, hour, minute ->
+            val time = LocalTime.of(hour, minute)
+            home.update { it.copy(hideTimes = recentTimes(listOf(time) + it.hideTimes)) }
+            hide(row, ZonedDateTime.now().next(time))
+        }
+        TimePickerDialog(activity, onPicked, start.hour, 0, DateFormat.is24HourFormat(activity)).show()
+    }
+
+    private fun hide(row: Row, until: ZonedDateTime) {
+        Notifications.hide(row.entry, Duration.between(ZonedDateTime.now(), until).toMillis())
+        activity.toast(R.string.hide_done)
+    }
+
+    private fun format(time: LocalTime): String =
+        DateFormat.getTimeFormat(activity).format(Date.from(ZonedDateTime.now().with(time).toInstant()))
 
     private fun openSettings(row: Row) {
         val app = row.entry.app
@@ -185,7 +229,7 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
             val row = rows[position]
             val view = holder.itemView
             val time = DateUtils.formatSameDayTime(
-                row.entry.time, System.currentTimeMillis(), DateFormat.SHORT, DateFormat.SHORT
+                row.entry.time, System.currentTimeMillis(), java.text.DateFormat.SHORT, java.text.DateFormat.SHORT
             )
             val work = if (row.entry.app.profile == WORK) activity.getString(R.string.tab_work) else null
             view.findViewById<ImageView>(R.id.icon).setImageDrawable(iconOf(row))
