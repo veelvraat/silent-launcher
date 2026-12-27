@@ -5,6 +5,7 @@ Swipe up on the home screen to open the app drawer: a focused search box, two ro
 recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically. Swipe down to open the system notifications; the settings can turn this off.
 
 On the first start, the home screen gets the phone, messages, browser and camera apps and a card with the gestures.
+When another launcher is the default one, the card and the settings have a button to change that.
 The card stays until it is closed; the settings have a link to the same guide.
 
 Home screens:

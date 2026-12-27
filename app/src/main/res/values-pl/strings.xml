@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="change_launcher">Zmień launcher</string>
+    <string name="set_default">Ustaw jako domyślny launcher</string>
     <string name="open_apps">Otwórz listę aplikacji</string>
     <string name="search">Szukaj aplikacji</string>
     <string name="tab_personal">Prywatne</string>

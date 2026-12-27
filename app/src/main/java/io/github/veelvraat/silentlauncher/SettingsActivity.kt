@@ -9,7 +9,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.view.View
 import android.widget.SeekBar
 import android.widget.Switch
@@ -36,9 +35,8 @@ class SettingsActivity : Activity() {
             start(Intent(this, NotificationAppsActivity::class.java), null)
         }
         findViewById<View>(R.id.guide).setOnClickListener { openGuide() }
-        findViewById<View>(R.id.change_launcher).setOnClickListener {
-            start(Intent(Settings.ACTION_HOME_SETTINGS), null)
-        }
+        findViewById<View>(R.id.set_default).setOnClickListener { openHomeSettings() }
+        findViewById<View>(R.id.change_launcher).setOnClickListener { openHomeSettings() }
         findViewById<TextView>(R.id.layout_scope).text =
             getString(R.string.layout_scope, store.screen.width, store.screen.height)
         findViewById<View>(R.id.reset_layout).setOnClickListener { confirmReset() }
@@ -60,6 +58,7 @@ class SettingsActivity : Activity() {
         super.onStart()
         config = store.load()
         showValues()
+        findViewById<View>(R.id.set_default).visibility = if (isDefaultLauncher()) View.GONE else View.VISIBLE
     }
 
     /** The system does not always recreate the activity for a new size, but the layout depends on it. */
