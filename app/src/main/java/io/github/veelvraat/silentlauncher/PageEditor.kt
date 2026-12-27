@@ -49,6 +49,7 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
         activity.findViewById<View>(R.id.add_widget).visibility = if (locked) View.GONE else View.VISIBLE
         // Not GONE: the pages must keep their size to be drawn as previews.
         home.workspace.visibility = View.INVISIBLE
+        home.welcome.isCovered = true
         root.visibility = View.VISIBLE
         scrollTo(home.workspace.currentPage)
     }
@@ -57,6 +58,7 @@ class PageEditor(private val activity: Activity, private val home: HomeScreen) {
         if (!isOpen) return
         root.visibility = View.INVISIBLE
         home.workspace.visibility = View.VISIBLE
+        home.welcome.isCovered = false
     }
 
     private fun refresh() {

@@ -4,6 +4,9 @@ A very minimalistic and simple launcher for Android. How it works, with pictures
 Swipe up on the home screen to open the app drawer: a focused search box, two rows of
 recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically. Swipe down to open the system notifications; the settings can turn this off.
 
+On the first start, the home screen gets the phone, messages, browser and camera apps and a card with the gestures.
+The card stays until it is closed; the settings have a link to the same guide.
+
 Home screens:
 
 - The Home button or the system swipe up always returns to the first page.

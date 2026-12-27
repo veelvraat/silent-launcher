@@ -16,6 +16,9 @@ class ConfigStore(context: Context) {
     val screen = context.currentScreen()
     private val file = AtomicFile(File(context.filesDir, "launcher.json"))
 
+    /** Nothing has been saved yet. */
+    val isNew get() = !file.baseFile.exists()
+
     fun load() = layouts().forScreen(screen)
     fun save(config: LauncherConfig) = update { it.with(screen, config) }
 

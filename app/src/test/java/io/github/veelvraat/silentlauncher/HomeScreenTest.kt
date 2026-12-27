@@ -113,6 +113,89 @@ class HomeScreenTest : LauncherTest() {
 
     private fun openEditor() { val at = cell(3, 5); pressLong(at); release(at) }
 
+    // First start
+
+    private val welcome get() = activity.findViewById<View>(R.id.welcome)
+
+    private fun handle(intent: Intent, packageName: String) = shadowOf(context.packageManager).addResolveInfoForIntent(
+        intent, android.content.pm.ResolveInfo().apply {
+            activityInfo = android.content.pm.ActivityInfo().apply { this.packageName = packageName; name = "Handler" }
+        },
+    )
+
+    private fun installDefaults() {
+        handle(Intent(Intent.ACTION_DIAL), "app.telefon")
+        handle(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", "", null)), "app.wiadomosci")
+        handle(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "app.aparat")
+    }
+
+    @Test fun firstStartShowsBasicAppsAndACard() {
+        installDefaults()
+        start()
+        screenshot("welcome")
+        // There is no browser on this phone.
+        val expected = listOf(app("Telefon", 0, 5), app("Wiadomości", 1, 5), app("Aparat", 2, 5))
+        assertEquals(expected, config.pages.single().items)
+        assertEquals(View.VISIBLE, welcome.visibility)
+
+        openEditor()
+        assertEquals(View.INVISIBLE, welcome.visibility)
+        @Suppress("DEPRECATION") activity.onBackPressed()
+        assertEquals(View.VISIBLE, welcome.visibility)
+        workspace.scrollTo(100, 0)
+        assertEquals("moves with the page", -100f, welcome.translationX)
+
+        welcome.findViewById<View>(R.id.welcome_guide).performClick()
+        assertEquals("https://veelvraat.github.io/silent-launcher/pl/", shadowOf(activity).nextStartedActivity.dataString)
+        welcome.findViewById<View>(R.id.welcome_close).performClick()
+        assertEquals(View.GONE, welcome.visibility)
+
+        // Neither comes back, even when everything was removed.
+        store.save(LauncherConfig())
+        start()
+        assertEquals(View.GONE, welcome.visibility)
+        assertTrue(config.pages.single().items.isEmpty())
+    }
+
+    @Test fun gesturesWorkOnTheCard() {
+        installDefaults()
+        start()
+        val at = welcome.windowPosition().let { it[0] + 100f to it[1] + 100f }
+        send(MotionEvent.ACTION_DOWN, at.first, at.second)
+        for (x in 50..500 step 50) { pass(16); send(MotionEvent.ACTION_MOVE, at.first + x, at.second) }
+        release(at.first + 500 to at.second)
+        assertTrue(workspace.showsNotifications)
+        assertEquals(workspace.width.toFloat(), welcome.translationX)
+        workspace.showPage(0, animate = false)
+        pressLong(at)
+        release(at)
+        assertTrue(editorVisible)
+    }
+
+    @Test @Config(qualifiers = "pl-rPL-w891dp-h411dp-land-xhdpi") fun cardLeavesRoomForTheIconsOnALowScreen() {
+        installDefaults()
+        start()
+        screenshot("welcome-low")
+        val icon = workspace.current().getChildAt(0).findViewById<View>(R.id.icon)
+        assertTrue(welcome.windowPosition()[1] + welcome.height <= icon.windowPosition()[1])
+        resize("+w777dp-h932dp-port")
+        screenshot("welcome-wide")
+        assertEquals(View.VISIBLE, welcome.visibility)
+    }
+
+    @Test fun existingLayoutGetsNoStartScreen() {
+        installDefaults()
+        startWith(listOf(app("Mapy", 0, 0)))
+        assertEquals(View.GONE, welcome.visibility)
+        assertEquals(listOf(app("Mapy", 0, 0)), config.pages.single().items)
+    }
+
+    @Test fun settingsLinkToTheGuide() {
+        val settings = org.robolectric.Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        settings.findViewById<View>(R.id.guide).performClick()
+        assertEquals("https://veelvraat.github.io/silent-launcher/pl/", shadowOf(settings).nextStartedActivity.dataString)
+    }
+
     @Test fun iconLaunchesAppAndMissingAppDoesNot() {
         startWith(listOf(app("Mapy", 0, 0), app("Nieznana", 1, 0)))
         val (x, y) = cell(0, 0)

@@ -71,7 +71,14 @@ class MainActivity : Activity(), HomeScreen.Host {
     private val reloadTask = Runnable {
         loader.execute {
             val loaded = repository.load()
-            main.post { if (!isDestroyed) { appList = loaded; render(); homeScreen.render() } }
+            val startApps = if (store.isNew) startApps(this, loaded) else emptyList()
+            main.post {
+                if (isDestroyed) return@post
+                appList = loaded
+                render()
+                homeScreen.addStartApps(startApps)
+                homeScreen.render()
+            }
         }
     }
 

@@ -64,6 +64,20 @@
         <item name="android:layout_height">48dp</item>
         <item name="android:layout_weight">1</item>
     </style>
+    <style name="WelcomeText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="WelcomeButton" parent="android:Widget.Material.Button.Borderless.Colored">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">#FF8AB4F8</item>
+        <item name="android:textSize">16sp</item>
+    </style>
     <style name="EditorButton">
         <item name="android:layout_width">112dp</item>
         <item name="android:layout_height">wrap_content</item>

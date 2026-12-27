@@ -92,4 +92,12 @@
     <string name="import_failed">To nie jest prawidłowy plik ustawień</string>
     <string name="system">System</string>
     <string name="hide_status_bar">Ukryj pasek statusu</string>
+    <string name="welcome">Witaj</string>
+    <string name="welcome_up">Przeciągnij w górę: wszystkie aplikacje</string>
+    <string name="welcome_right">Przeciągnij w prawo: Twoje powiadomienia</string>
+    <string name="welcome_down">Przeciągnij w dół: powiadomienia systemu</string>
+    <string name="welcome_hold">Przytrzymaj puste miejsce: strony, widżety i ustawienia</string>
+    <string name="guide">Jak to działa</string>
+    <string name="close">Zamknij</string>
+    <string name="guide_url">https://veelvraat.github.io/silent-launcher/pl/</string>
 </resources>

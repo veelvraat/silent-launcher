@@ -35,6 +35,7 @@ class SettingsActivity : Activity() {
         findViewById<View>(R.id.notification_apps).setOnClickListener {
             start(Intent(this, NotificationAppsActivity::class.java), null)
         }
+        findViewById<View>(R.id.guide).setOnClickListener { openGuide() }
         findViewById<View>(R.id.change_launcher).setOnClickListener {
             start(Intent(Settings.ACTION_HOME_SETTINGS), null)
         }

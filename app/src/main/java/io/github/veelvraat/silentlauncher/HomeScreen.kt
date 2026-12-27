@@ -36,6 +36,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     private val indicator: PageIndicator = activity.findViewById(R.id.indicator)
     private val removeZone: TextView = activity.findViewById(R.id.remove_zone)
     private val resizeFrame: ResizeFrame = activity.findViewById(R.id.resize_frame)
+    val welcome = WelcomeCard(activity, workspace, store.isNew)
     private val editor = PageEditor(activity, this)
     private val notifications = NotificationsPage(activity, this, host)
     private var badges: Map<PackageId, Int> = emptyMap()
@@ -112,6 +113,16 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         if (!workspace.showsNotifications) return false
         showPage(0, animate)
         return true
+    }
+
+    /** Fills the bottom row of the first page, unless the user has already changed something. */
+    fun addStartApps(apps: List<AppEntry>) {
+        if (!store.isNew || apps.isEmpty()) return
+        update { config ->
+            val shown = apps.take(config.columns)
+            val left = (config.columns - shown.size) / 2
+            config.withPage(0, shown.mapIndexed { i, app -> AppItem(app.id, app.label, left + i, config.rows - 1) })
+        }
     }
 
     fun openEditor() {

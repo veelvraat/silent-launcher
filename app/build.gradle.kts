@@ -38,6 +38,8 @@ android {
     // Lists the translations in the system settings, where the language can be set per app.
     androidResources.generateLocaleConfig = true
     testOptions.unitTests.isIncludeAndroidResources = true
+    // Robolectric keeps every Android version in memory, which is too much for the default 512 MB.
+    testOptions.unitTests.all { it.maxHeapSize = "2g" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
