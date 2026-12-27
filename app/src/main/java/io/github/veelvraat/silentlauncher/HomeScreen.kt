@@ -53,6 +53,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     }
 
     fun onStart() {
+        welcome.onStart()
         started = true
         widgets.startListening()
         // The settings screen may have changed the file.

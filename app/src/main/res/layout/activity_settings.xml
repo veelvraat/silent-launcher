@@ -4,6 +4,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical">
         <TextView style="@style/ScreenTitle" android:text="@string/settings" />
+        <TextView android:id="@+id/set_default" style="@style/SettingAction" android:text="@string/set_default" />
 
         <TextView style="@style/SettingHeader" android:text="@string/grid" />
         <TextView android:id="@+id/layout_scope" style="@style/SettingRow" />

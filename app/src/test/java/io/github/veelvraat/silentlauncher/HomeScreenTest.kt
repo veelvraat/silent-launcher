@@ -157,6 +157,39 @@ class HomeScreenTest : LauncherTest() {
         assertTrue(config.pages.single().items.isEmpty())
     }
 
+    private fun makeDefault() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            shadowOf(context.getSystemService(android.app.role.RoleManager::class.java))
+                .addHeldRole(android.app.role.RoleManager.ROLE_HOME)
+        } else {
+            handle(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), context.packageName)
+        }
+    }
+
+    @Test fun offersToBecomeTheDefaultLauncher() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            handle(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), "app.inny")
+        }
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val inSettings = controller.get().findViewById<View>(R.id.set_default)
+        start()
+        val onCard = welcome.findViewById<View>(R.id.welcome_default)
+        for (button in listOf(onCard, inSettings)) assertEquals(View.VISIBLE, button.visibility)
+        onCard.performClick()
+        assertEquals(android.provider.Settings.ACTION_HOME_SETTINGS, shadowOf(activity).nextStartedActivity.action)
+        inSettings.performClick()
+        assertEquals(android.provider.Settings.ACTION_HOME_SETTINGS, shadowOf(controller.get()).nextStartedActivity.action)
+    }
+
+    @Test fun defaultLauncherIsNotAskedAgain() {
+        makeDefault()
+        start()
+        assertEquals(View.VISIBLE, welcome.visibility)
+        assertEquals(View.GONE, welcome.findViewById<View>(R.id.welcome_default).visibility)
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        assertEquals(View.GONE, settings.findViewById<View>(R.id.set_default).visibility)
+    }
+
     @Test fun gesturesWorkOnTheCard() {
         installDefaults()
         start()

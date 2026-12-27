@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">Silent Launcher</string>
     <string name="change_launcher">Change launcher</string>
+    <string name="set_default">Set as default launcher</string>
     <string name="open_apps">Open the app list</string>
     <string name="search">Search apps</string>
     <string name="tab_personal">Personal</string>
