@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silent Launcher na Androida</title>
+<meta name="description" content="Silent Launcher to mały launcher na Androida: Twoje aplikacje, Twoje widżety i tylko te powiadomienia, które są dla Ciebie ważne.">
+<meta name="theme-color" content="#101418">
+<link rel="alternate" hreflang="en" href="https://veelvraat.github.io/silent-launcher/">
+<link rel="alternate" hreflang="pl" href="https://veelvraat.github.io/silent-launcher/pl/">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="./"><img src="../icon.svg" alt="">Silent Launcher</a>
+  <a href="https://github.com/veelvraat/silent-launcher">Kod źródłowy</a>
+  <a href="../" lang="en" hreflang="en">English</a>
+</header>
+<main class="wrap">
+<div class="hero">
+  <div>
+    <h1>Ekran główny, który nie hałasuje</h1>
+    <p class="lead">Silent Launcher to mały launcher na Androida: Twoje aplikacje, Twoje widżety i tylko te powiadomienia, które są dla Ciebie ważne.</p>
+    <p>Aplikacja jest jeszcze testowana, więc w Google Play nie jest dostępna dla wszystkich. <a href="https://github.com/veelvraat/silent-launcher">Kod źródłowy</a> jest publiczny i możesz zbudować ją samodzielnie. Wymaga Androida 8 lub nowszego.</p>
+  </div>
+  <img class="shot" src="../img/home-pl.webp" width="540" height="1170" alt="Ekran główny z widżetem i kilkoma ikonami aplikacji">
+</div>
+
+<section>
+  <h2>Trzy przeciągnięcia</h2>
+  <div class="shots">
+    <figure>
+      <img class="shot" src="../img/drawer-pl.webp" width="540" height="1170" alt="Lista aplikacji z polem wyszukiwania i kartami Prywatne i Praca" loading="lazy">
+      <figcaption><strong>W górę: wszystkie aplikacje</strong>W polu wyszukiwania możesz od razu pisać. Najpierw są ostatnio używane, a niżej aplikacje osobiste i służbowe na osobnych kartach.</figcaption>
+    </figure>
+    <figure>
+      <img class="shot" src="../img/notifications-pl.webp" width="540" height="1170" alt="Lista powiadomień w launcherze" loading="lazy">
+      <figcaption><strong>W prawo: Twoje powiadomienia</strong>Ważne na górze, ukrytych nie widać. Stuknij, aby otworzyć, stuknij dwa razy, aby odrzucić.</figcaption>
+    </figure>
+    <figure>
+      <img class="shot" src="../img/filter-pl.webp" width="540" height="1170" alt="Szczegóły powiadomienia, a pod nimi tworzony filtr" loading="lazy">
+      <figcaption><strong>W dół: panel systemowy</strong>Ten gest możesz wyłączyć. Przycisk przy powiadomieniu w launcherze pokazuje jego szczegóły i pozwala zrobić filtr, tak jak tutaj.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <h2>Co jeszcze potrafi</h2>
+  <ul class="features">
+    <li><h3>Strony po Twojemu</h3><p>Ustaw liczbę kolumn i wierszy, rozmiar ikon i podpisy. Gotowy układ możesz zablokować.</p></li>
+    <li><h3>Profil służbowy</h3><p>Aplikacje służbowe mają własną kartę, ikony i liczniki powiadomień.</p></li>
+    <li><h3>Ukryty pasek statusu</h3><p>Jego miejsce zajmuje ekran główny. Powiadomienia są dalej o jedno przeciągnięcie stąd.</p></li>
+    <li><h3>Kopia w jednym pliku</h3><p>Wyeksportuj ustawienia i strony do pliku JSON i wczytaj je na innym telefonie.</p></li>
+    <li><h3>Po polsku i angielsku</h3><p>Aplikacja używa języka telefonu.</p></li>
+  </ul>
+</section>
+
+<section id="screens">
+  <h2>Układ dla każdego ekranu</h2>
+  <p>Składany telefon ma dwa ekrany, a każdy można obrócić, więc może mieć cztery układy ekranu głównego. Launcher przełącza je, gdy składasz, rozkładasz lub obracasz telefon.</p>
+  <div class="fold">
+    <figure>
+      <img class="shot" src="../img/fold-closed-pl.webp" width="512" height="1311" alt="Ekran główny na wąskim ekranie zewnętrznym" loading="lazy">
+      <figcaption>Złożony</figcaption>
+    </figure>
+    <figure>
+      <img class="shot" src="../img/fold-open-pl.webp" width="1092" height="1311" alt="Ekran główny na szerokim ekranie wewnętrznym, z większą liczbą kolumn i dodatkowym widżetem" loading="lazy">
+      <figcaption>Rozłożony, z własną siatką i dodatkowym widżetem</figcaption>
+    </figure>
+  </div>
+  <ul class="features">
+    <li><h3>Najpierw jest kopia</h3><p>Gdy pierwszy raz rozłożysz telefon, zobaczysz układ z ekranu zewnętrznego, przeniesiony na większą siatkę. Dopóki niczego tam nie zmienisz, będzie podążał za ekranem zewnętrznym.</p></li>
+    <li><h3>Potem układ jest osobny</h3><p>Przesuń ikonę, dodaj widżet lub zmień siatkę, a ten ekran zapamięta własny układ. Pozostałe się nie zmienią.</p></li>
+    <li><h3>Co jest osobne</h3><p>Siatka, ikony i widżety razem z miejscem i rozmiarem, rozmiar ikon oraz podpisy.</p></li>
+    <li><h3>Co jest wspólne</h3><p>Liczba i kolejność stron, blokada układu, ukryty pasek statusu, przeciągnięcie w dół, oznaczone aplikacje i filtry.</p></li>
+    <li><h3>Zaczynanie od nowa</h3><p>„Ułóż od nowa na podstawie najbardziej podobnego” w ustawieniach zastępuje układ bieżącego ekranu świeżą kopią. Opcja jest widoczna, gdy istnieje inny układ do skopiowania.</p></li>
+    <li><h3>Podzielony ekran</h3><p>Dzielenie ekranu z inną aplikacją nie tworzy nowego układu. Liczy się cały ekran, a nie okno.</p></li>
+  </ul>
+</section>
+
+<section id="filters">
+  <h2>Filtry powiadomień</h2>
+  <p>Filtr oznacza pasujące powiadomienia jako ważne albo ukrywa je w launcherze. Otwórz opcje powiadomienia, wybierz „Szczegóły i filtr” i stuknij pola, które mają znaczenie. Z każdego powstanie wyrażenie, które możesz poprawić:</p>
+  <code class="form">[+-]ścieżka~regex</code>
+  <p>Przy <code>+</code> pole musi pasować do wyrażenia regularnego, a przy <code>-</code> nie może. Prawdziwe muszą być wszystkie wyrażenia w filtrze.</p>
+  <div class="scroll">
+    <table>
+      <tr><th scope="col">Wyrażenie</th><th scope="col">Prawdziwe, gdy</th></tr>
+      <tr><td><code>+extras.android.title~(?i)promocja</code></td><td>tytuł zawiera słowo „promocja”, małymi lub wielkimi literami</td></tr>
+      <tr><td><code>+Ranking.channel.name~^Oferty$</code></td><td>aplikacja wysłała je na swoim kanale „Oferty”</td></tr>
+      <tr><td><code>-Notification.category~^msg$</code></td><td>to nie jest wiadomość</td></tr>
+      <tr><td><code>+extras.android.progress~</code></td><td>ma wartość postępu, obojętnie jaką</td></tr>
+    </table>
+  </div>
+  <p style="margin-top:1.25rem">Filtr ma pierwszeństwo przed ustawieniem całej aplikacji. Gdy dwa filtry są sprzeczne, wygrywa ważny, więc nic nie zniknie przez pomyłkę. Ukrywanie działa tylko w launcherze: w panelu systemowym powiadomienie zostaje.</p>
+</section>
+
+<section>
+  <h2>Prywatność</h2>
+  <p>Aplikacja nie ma dostępu do internetu, więc nie może niczego nigdzie wysłać. Nie ma reklam, kont ani statystyk. Powiadomienia czyta tylko za Twoją zgodą i nigdy ich nie zapisuje.</p>
+  <p><a href="privacy.html">Przeczytaj politykę prywatności</a></p>
+</section>
+</main>
+<footer>
+  <div class="wrap">
+    <span>Silent Launcher to wolne oprogramowanie na licencji BSD 3-Clause.</span>
+    <a href="privacy.html">Polityka prywatności</a>
+    <a href="https://github.com/veelvraat/silent-launcher/issues">Zgłoś problem</a>
+  </div>
+</footer>
+</body>
+</html>
