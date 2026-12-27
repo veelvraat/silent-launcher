@@ -567,6 +567,17 @@ class HomeScreenTest : LauncherTest() {
         assertTrue(first.isDestroyed)
     }
 
+    /** Otherwise newer Android versions say nothing when the screen gets bigger, and the old layout stays. */
+    @Test fun activitiesWithALayoutAreToldAboutANewSize() {
+        startWith(emptyList())
+        for (type in listOf(MainActivity::class.java, SettingsActivity::class.java)) {
+            val handled = activity.packageManager.getActivityInfo(android.content.ComponentName(activity, type), 0).configChanges
+            val size = android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE or android.content.pm.ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+                android.content.pm.ActivityInfo.CONFIG_SCREEN_LAYOUT or android.content.pm.ActivityInfo.CONFIG_ORIENTATION
+            assertEquals(type.simpleName, size, handled and size)
+        }
+    }
+
     @Test fun iconsShowRightAfterUnfolding() {
         startWith(listOf(app("Mapy", 0, 0)))
         RuntimeEnvironment.setQualifiers("+w900dp-h820dp-land")

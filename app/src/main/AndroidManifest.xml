@@ -18,9 +18,11 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Launcher">
+        <!-- Android 13 and newer do not tell an activity about a bigger screen, such as after unfolding, unless it handles that itself. -->
         <activity
             android:name=".MainActivity"
             android:clearTaskOnLaunch="true"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="true"
             android:launchMode="singleTask"
             android:stateNotNeeded="true"
@@ -32,7 +34,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".SettingsActivity" android:exported="false" android:theme="@style/Theme.Screen" />
+        <activity
+            android:name=".SettingsActivity"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:theme="@style/Theme.Screen" />
         <activity android:name=".NotificationAppsActivity" android:exported="false" android:theme="@style/Theme.Screen" />
         <activity
             android:name=".NotificationDetailsActivity"
