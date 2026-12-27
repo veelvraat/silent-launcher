@@ -32,17 +32,14 @@
   <div class="shots">
     <figure>
       <img class="shot" src="img/drawer-en.webp" width="540" height="1170" alt="App list with a search box and Personal and Work tabs" loading="lazy">
-      <figcaption><strong>Up: all apps</strong>The search box is ready to type in. Recent apps come first, then personal and work apps on separate tabs.</figcaption>
+      <figcaption><strong>Up: all apps</strong>The search box is ready to type in. Personal and work apps are on separate tabs, and the ones you used last come first.</figcaption>
     </figure>
     <figure>
       <img class="shot" src="img/notifications-en.webp" width="540" height="1170" alt="List of notifications inside the launcher" loading="lazy">
       <figcaption><strong>Right: your notifications</strong>Important ones on top, hidden ones left out. Tap to open, double-tap to dismiss.</figcaption>
     </figure>
-    <figure>
-      <img class="shot" src="img/filter-en.webp" width="540" height="1170" alt="Details of a notification with a filter being made below" loading="lazy">
-      <figcaption><strong>Down: the system panel</strong>You can turn this swipe off. Tap the button next to a notification in the launcher to see its details and make a filter, as shown here.</figcaption>
-    </figure>
   </div>
+  <p class="after"><strong>Down: the system panel</strong> opens from anywhere on the home screen, not only from the top edge. You can turn this swipe off.</p>
 </section>
 
 <section>
@@ -81,6 +78,8 @@
 
 <section id="filters">
   <h2>Filters for notifications</h2>
+  <div class="beside">
+  <div>
   <p>A filter marks matching notifications as important or hides them in the launcher. Open the options of a notification, choose “Details and filter”, and tap the fields that matter. Each one becomes an expression that you can edit:</p>
   <code class="form">[+-]path~regex</code>
   <p>With <code>+</code> the field must match the regular expression, and with <code>-</code> it must not. All expressions in a filter have to be true.</p>
@@ -94,6 +93,12 @@
     </table>
   </div>
   <p style="margin-top:1.25rem">Filters win over the setting for a whole app. If two filters disagree, the important one wins, so nothing is hidden by mistake. Hiding only affects the launcher: the notification stays in the system panel.</p>
+  </div>
+  <figure>
+    <img class="shot" src="img/filter-en.webp" width="540" height="1170" alt="Details of a notification with a filter being made below" loading="lazy">
+    <figcaption>Tapped fields become expressions at the bottom. This filter matches the shop’s offers.</figcaption>
+  </figure>
+  </div>
 </section>
 
 <section>

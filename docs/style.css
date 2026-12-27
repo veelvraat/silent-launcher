@@ -33,10 +33,14 @@ p { margin: 0 0 1rem; max-width: 38rem; }
 .shot { display: block; width: 100%; height: auto; border-radius: 1.5rem; border: 1px solid var(--line); }
 
 section { padding-block: 3.5rem; border-top: 1px solid var(--line); }
-.shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+.shots { display: grid; grid-template-columns: repeat(2, minmax(0, 17rem)); gap: 2rem 3rem; }
+.after { margin: 2rem 0 0; color: var(--quiet); }
+.after strong { color: var(--text); }
 figure { margin: 0; }
 figcaption { margin-top: 1rem; color: var(--quiet); }
 figcaption strong { display: block; color: var(--text); }
+
+.beside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 15rem); gap: 3rem; align-items: start; }
 
 .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 3rem; margin: 0; padding: 0; list-style: none; }
 .features p { margin: 0; color: var(--quiet); }
@@ -60,10 +64,14 @@ p code, li code { overflow-wrap: anywhere; }
 footer { border-top: 1px solid var(--line); padding-block: 2rem 3rem; color: var(--quiet); }
 footer .wrap { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
 
+@media (max-width: 60rem) {
+  .beside { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .beside .shot { max-width: 15rem; }
+}
 @media (max-width: 44rem) {
   .hero { grid-template-columns: 1fr; gap: 2.5rem; padding-block: 1.5rem 3.5rem; }
   .hero .shot { max-width: 15rem; }
-  .shots, .features { grid-template-columns: 1fr; }
+  .shots, .features { grid-template-columns: minmax(0, 1fr); }
   .fold { gap: 1rem; }
   .fold .shot { border-radius: .75rem; }
   .shots { gap: 2.5rem; }
