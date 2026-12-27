@@ -2,6 +2,7 @@ package io.github.veelvraat.silentlauncher
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -19,6 +20,8 @@ class AppEntry(
     val profile: String,
     /** Component and profile serial number: stable across restarts. */
     val key: String,
+    /** Apps that came with the phone cannot be uninstalled. */
+    val canUninstall: Boolean = true,
 ) {
     val searchName = normalize(label)
     val isWork get() = profile == WORK
@@ -54,6 +57,7 @@ class AppRepository(private val context: Context) {
                 AppEntry(
                     it.componentName, user, it.label.toString(), it.getBadgedIcon(density), profile,
                     key = "${it.componentName.flattenToShortString()}#$serial",
+                    canUninstall = it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0,
                 )
             }
         }.sortedWith { a, b -> collator.compare(a.label, b.label) }

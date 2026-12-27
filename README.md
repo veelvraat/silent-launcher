@@ -7,7 +7,7 @@ recent apps (started from this launcher), and Personal / Work tabs sorted alphab
 Home screens:
 
 - The Home button or the system swipe up always returns to the first page.
-- Long-press an app in the drawer to put it on a page. Drag icons and widgets to move them;
+- Hold an app in the drawer to uninstall it, or keep holding and drag it to put it on a page. Drag icons and widgets to move them;
   hold them at the edge of the screen to change the page, or drop them at the top to remove them.
 - Long-press the background to edit pages: add them with the + tiles, drag to reorder,
   add widgets, change the wallpaper and open the settings. Long-press a widget and let go to resize it.

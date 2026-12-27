@@ -41,6 +41,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.time.Duration
 import java.util.concurrent.TimeUnit
+import org.robolectric.shadows.ShadowPopupMenu
 
 /** Robolectric does not support binding for a profile. */
 @Implements(AppWidgetManager::class)
@@ -215,12 +216,49 @@ class HomeScreenTest : LauncherTest() {
         val icon = list.findViewHolderForAdapterPosition(0)!!.itemView
         val at = icon.windowPosition().let { it[0] + icon.width / 2f to it[1] + icon.height / 2f }
         pressLong(at)
-        assertFalse(drawerVisible)
+        assertTrue("a menu until the finger moves", drawerVisible)
+        assertTrue(ShadowPopupMenu.getLatestPopupMenu().menu.getItem(0).isEnabled)
         val target = cell(2, 4)
+        moveTo(target)
+        pass(500)
+        assertFalse(drawerVisible)
         moveTo(target)
         release(target)
         assertEquals(listOf(app("Poczta", 2, 4, WORK)), config.pages[0].items)
         assertTrue(launcherApps.started.isEmpty())
+    }
+
+    @Test fun appIsUninstalledFromTheDrawer() {
+        addWorkProfile()
+        startWith(emptyList())
+        swipe(1200f, 700f)
+        search.setText("poczta")
+        idle()
+        val icon = list.findViewHolderForAdapterPosition(0)!!.itemView
+        val at = icon.windowPosition().let { it[0] + icon.width / 2f to it[1] + icon.height / 2f }
+        pressLong(at)
+        release(at)
+        assertTrue(drawerVisible)
+        assertTrue(config.pages[0].items.isEmpty())
+        val menu = ShadowPopupMenu.getLatestPopupMenu().menu
+        assertEquals("Odinstaluj", menu.getItem(0).title)
+        menu.performIdentifierAction(menu.getItem(0).itemId, 0)
+        val request = shadowOf(activity).nextStartedActivity
+        assertEquals(Intent.ACTION_DELETE, request.action)
+        assertEquals("package:app.poczta", request.dataString)
+        @Suppress("DEPRECATION")
+        assertEquals(work, request.getParcelableExtra<android.os.UserHandle>(Intent.EXTRA_USER))
+        assertTrue(launcherApps.started.isEmpty())
+    }
+
+    @Test fun appThatCameWithThePhoneCannotBeUninstalled() {
+        addApp("Fabryczna", android.os.Process.myUserHandle(), system = true)
+        startWith(emptyList())
+        swipe(1200f, 700f)
+        search.setText("fabryczna")
+        idle()
+        list.findViewHolderForAdapterPosition(0)!!.itemView.performLongClick()
+        assertFalse(ShadowPopupMenu.getLatestPopupMenu().menu.getItem(0).isEnabled)
     }
 
     @Test fun editorAddsPagesOnBothSidesAndRemovesThem() {
@@ -422,8 +460,10 @@ class HomeScreenTest : LauncherTest() {
 
         swipe(1200f, 700f)
         val list = activity.findViewById<RecyclerView>(R.id.list)
-        list.findViewHolderForAdapterPosition(1)!!.itemView.performLongClick()
-        idle()
+        val icon = list.findViewHolderForAdapterPosition(1)!!.itemView
+        val at = icon.windowPosition().let { it[0] + icon.width / 2f to it[1] + icon.height / 2f }
+        drag(at, at.first to at.second + 300)
+        assertTrue(drawerVisible)
         assertEquals(activity.getString(R.string.layout_locked), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
         assertEquals(before, config)
         assertTrue(launcherApps.started.isEmpty())

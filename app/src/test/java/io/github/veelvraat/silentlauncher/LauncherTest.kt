@@ -3,6 +3,7 @@ package io.github.veelvraat.silentlauncher
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.LauncherUserInfo
@@ -77,10 +78,11 @@ abstract class LauncherTest {
         personalNames.forEach { addApp(it, personal) }
     }
 
-    protected fun addApp(name: String, user: UserHandle) {
+    protected fun addApp(name: String, user: UserHandle, system: Boolean = false) {
         val info = mock(LauncherActivityInfo::class.java)
         `when`(info.componentName).thenReturn(ComponentName("app.${normalize(name)}", "Main"))
         `when`(info.label).thenReturn(name)
+        `when`(info.applicationInfo).thenReturn(ApplicationInfo().apply { if (system) flags = ApplicationInfo.FLAG_SYSTEM })
         `when`(info.getBadgedIcon(anyInt()))
             .thenReturn(ColorDrawable(Color.HSVToColor(floatArrayOf((name.hashCode() and 0xff) * 1.4f, .6f, .9f))))
         launcherApps.addActivity(user, info)

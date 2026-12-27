@@ -3,6 +3,9 @@
     <!-- To open the system notifications with a swipe down. Granted without asking. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
+    <!-- To uninstall an app from the app list. Granted without asking; the system confirms each time. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- Enough to list launchable apps; QUERY_ALL_PACKAGES would need Google Play approval. -->
     <queries>
         <intent>
