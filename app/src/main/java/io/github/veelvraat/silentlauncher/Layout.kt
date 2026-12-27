@@ -56,6 +56,7 @@ data class LauncherConfig(
     val hideStatusBar: Boolean = false,
     /** Swiping down on the home screen opens the system notifications. */
     val swipeDown: Boolean = true,
+    val filters: List<NotificationFilter> = emptyList(),
 ) {
     val widgets get() = pages.flatMap { it.items }.filterIsInstance<WidgetItem>()
 

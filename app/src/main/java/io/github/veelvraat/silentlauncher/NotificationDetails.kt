@@ -13,8 +13,25 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
+/**
+ * One field, or the title of a section when there is no [value]. The [path] leads to it in a [NotificationFilter].
+ */
+data class DetailLine(val depth: Int, val name: String, val value: String?, val path: String) {
+    override fun toString(): String {
+        val indent = "  ".repeat(depth)
+        return indent + name + if (value == null) "" else ": " + value.replace("\n", "\n$indent  ")
+    }
+}
+
+fun List<DetailLine>.text() =
+    joinToString("\n") { if (it.depth == 0 && it !== first()) "\n$it" else it.toString() }
+
+/** What filters look at. */
+fun List<DetailLine>.fields(): Map<String, String> =
+    filter { it.value != null }.associate { it.path to it.value!! }
+
 /** Everything the system tells about a notification, under the names that Android uses. Empty fields are left out. */
-fun describe(sbn: StatusBarNotification, ranking: Ranking?): String {
+fun describe(sbn: StatusBarNotification, ranking: Ranking?): List<DetailLine> {
     val out = Lines()
     out.section("StatusBarNotification") {
         field("key", sbn.key)
@@ -31,9 +48,11 @@ fun describe(sbn: StatusBarNotification, ranking: Ranking?): String {
     val notification = sbn.notification
     out.section("Notification") { notification(notification) }
     out.section("extras") { bundle(notification.extras) }
-    if (ranking != null) out.section("Ranking") { ranking(ranking) }
-    return out.toString()
+    return out.all + ranking?.let(::describe).orEmpty()
 }
+
+/** The part that the system can change later, without a new notification. */
+fun describe(ranking: Ranking): List<DetailLine> = Lines().apply { section("Ranking") { ranking(ranking) } }.all
 
 private fun Lines.notification(n: Notification) {
     field("channelId", n.channelId)
@@ -114,18 +133,20 @@ private fun flagNames(flags: Int): String {
     return "0x%X".format(flags) + if (names.isEmpty()) "" else " ($names)"
 }
 
-/** Collects indented lines. */
 private class Lines {
-    private val text = StringBuilder()
-    private var indent = ""
+    val all = mutableListOf<DetailLine>()
+    private var sections = emptyList<String>()
+
+    private fun add(name: String, value: String?) {
+        all += DetailLine(sections.size, name, value, (sections + name).joinToString("."))
+    }
 
     fun section(name: String, content: Lines.() -> Unit) {
-        if (indent.isEmpty() && text.isNotEmpty()) text.append('\n')
-        text.append(indent).append(name).append('\n')
-        val outer = indent
-        indent += "  "
+        add(name, null)
+        val outer = sections
+        sections = outer + name
         content()
-        indent = outer
+        sections = outer
     }
 
     fun field(name: String, value: Any?) {
@@ -134,8 +155,7 @@ private class Lines {
             is Bundle -> section(name) { bundle(value) }
             is Array<*> -> list(name, value.asList())
             is List<*> -> list(name, value)
-            else -> text.append(indent).append(name).append(": ")
-                .append(show(value).replace("\n", "\n$indent  ")).append('\n')
+            else -> add(name, show(value))
         }
     }
 
@@ -174,6 +194,4 @@ private class Lines {
                 value.toString()
             }
     }
-
-    override fun toString() = text.toString().trimEnd()
 }

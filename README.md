@@ -15,9 +15,13 @@ Home screens:
   app's notification settings, marks the app as important (shown first) or unimportant (not shown), or shows
   everything that Android tells about the notification.
   App icons on pages show the number of notifications. The settings list all marked apps.
+- Tap fields in these details to make a filter that marks matching notifications as important or hides them. All its
+  expressions must be true. Each one is `[+-]path~regex`: `+` needs a match, `-` needs none, and a missing field never
+  matches. For example, `+extras.android.title~(?i)sale` and `-StatusBarNotification.packageName~^com\.example\.shop$`.
+  Filters win over marked apps, and important ones win over the others. The settings list them, to remove them.
 - Every screen size and orientation has its own grid, icons and widgets, so a foldable can look different
   when it is unfolded, and again when it is turned. A new screen shows a copy of the most similar one until you
-  change something on it. The number and order of pages, the lock, the hidden status bar, the swipe down and the marked apps are the same everywhere.
+  change something on it. The number and order of pages, the lock, the hidden status bar, the swipe down, the marked apps and the filters are the same everywhere.
 - The settings lock the layout, change the grid, icon labels and icon size, hide the status bar,
   and export or import everything as JSON.
 

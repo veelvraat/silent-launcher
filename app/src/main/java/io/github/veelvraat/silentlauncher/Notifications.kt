@@ -32,14 +32,21 @@ data class NotificationEntry(
     val icon: Icon? = null,
     /** For apps without a launcher icon. */
     val appName: String? = null,
+    /** For the filters. */
+    val fields: Map<String, String> = emptyMap(),
 )
 
-/** Without those from hidden apps and without group summaries; important apps first, then the newest. */
+/** Without those from hidden apps or hidden by a filter, and without group summaries; important ones first, then the newest. */
 fun visibleNotifications(all: Collection<NotificationEntry>, config: LauncherConfig): List<NotificationEntry> {
     val rules = config.notificationRules.associate { it.app to it.important }
+    // Filters are more precise than apps. Of two that disagree, the one that shows more wins.
+    val importance = all.associate { entry ->
+        val matching = config.filters.filter { it.matches(entry.fields) }.map { it.important }
+        entry.key to if (matching.isEmpty()) rules[entry.app] else true in matching
+    }
     val groups = all.filter { !it.isSummary }.map { it.group }.toSet()
-    return all.filter { rules[it.app] != false && !(it.isSummary && it.group in groups) }
-        .sortedWith(compareByDescending<NotificationEntry> { rules[it.app] == true }.thenByDescending { it.time })
+    return all.filter { importance[it.key] != false && !(it.isSummary && it.group in groups) }
+        .sortedWith(compareByDescending<NotificationEntry> { importance[it.key] == true }.thenByDescending { it.time })
 }
 
 fun badgeCounts(all: Collection<NotificationEntry>, config: LauncherConfig): Map<PackageId, Int> =
@@ -78,7 +85,7 @@ object Notifications {
     }
 
     /** Read from the system each time, so that nothing more is kept. Null when the notification is gone. */
-    fun details(entry: NotificationEntry): String? = service?.details(entry.key)
+    fun details(key: String): List<DetailLine>? = service?.details(key)
 
     /** Removes it from the system too, and the summary of its group when nothing else is left there. */
     fun dismiss(entry: NotificationEntry) {
@@ -114,7 +121,7 @@ class NotificationListener : NotificationListenerService() {
 
     override fun onNotificationRankingUpdate(rankingMap: RankingMap?) = Notifications.update { it.ranked(rankingMap) }
 
-    fun details(key: String): String? {
+    fun details(key: String): List<DetailLine>? {
         val sbn = getActiveNotifications(arrayOf(key))?.firstOrNull() ?: return null
         val ranking = Ranking()
         return describe(sbn, ranking.takeIf { currentRanking?.getRanking(key, it) == true })
@@ -139,6 +146,7 @@ class NotificationListener : NotificationListenerService() {
             open = notification.contentIntent,
             icon = notification.smallIcon,
             appName = extras.appName(),
+            fields = describe(sbn, null).fields(),
         ).ranked(rankingMap)
     }
 
@@ -146,7 +154,11 @@ class NotificationListener : NotificationListenerService() {
         val ranking = Ranking()
         if (rankingMap?.getRanking(key, ranking) != true) return this
         // The system groups loose notifications of one app by itself.
-        return copy(canBadge = ranking.canShowBadge(), group = ranking.overrideGroupKey ?: group)
+        return copy(
+            canBadge = ranking.canShowBadge(),
+            group = ranking.overrideGroupKey ?: group,
+            fields = fields.filterKeys { !it.startsWith("Ranking.") } + describe(ranking).fields(),
+        )
     }
 
     /** Apps can put objects there that only they can read. */

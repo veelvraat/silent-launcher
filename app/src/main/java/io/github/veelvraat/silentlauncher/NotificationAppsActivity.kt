@@ -13,10 +13,15 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.Executors
 
-/** Important and hidden apps, and all others, to change which notifications the launcher shows. */
+/** Filters, important and hidden apps, and all others, to change which notifications the launcher shows. */
 class NotificationAppsActivity : Activity() {
-    /** A header when there is no app. */
-    private class Row(val label: String, val app: PackageId? = null, val icon: Drawable? = null)
+    /** A header when there is no app and no filter. */
+    private class Row(
+        val label: String,
+        val app: PackageId? = null,
+        val icon: Drawable? = null,
+        val filter: NotificationFilter? = null,
+    )
 
     private val store by lazy { ConfigStore(this) }
     private val main = Handler(Looper.getMainLooper())
@@ -48,7 +53,10 @@ class NotificationAppsActivity : Activity() {
     }
 
     private fun render() {
-        val rules = store.load().notificationRules
+        val config = store.load()
+        val rules = config.notificationRules
+        fun filters(important: Boolean) =
+            config.filters.filter { it.important == important }.map { Row(it.toString(), filter = it) }
         val installed = apps?.byPackage.orEmpty()
         fun ruled(important: Boolean) = rules.filter { it.important == important }.map {
             val app = installed[it.app]
@@ -58,13 +66,28 @@ class NotificationAppsActivity : Activity() {
         // The app list is already sorted.
         val others = apps?.apps.orEmpty().distinctBy { it.id.packageId }.filter { it.id.packageId !in ruledApps }
             .map { Row(it.label, it.id.packageId, it.icon) }
-        adapter.rows = section(R.string.rule_important, ruled(true)) + section(R.string.rule_hidden, ruled(false)) +
+        adapter.rows = section(R.string.filters_important, filters(true)) +
+            section(R.string.filters_hidden, filters(false)) +
+            section(R.string.rule_important, ruled(true)) +
+            section(R.string.rule_hidden, ruled(false)) +
             section(R.string.other_apps, others)
         adapter.notifyDataSetChanged()
     }
 
     private fun section(title: Int, rows: List<Row>) =
         if (rows.isEmpty()) rows else listOf(Row(getString(title))) + rows
+
+    private fun confirmRemove(filter: NotificationFilter) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.remove_filter_question)
+            .setMessage(filter.toString())
+            .setPositiveButton(R.string.remove) { _, _ ->
+                store.update { it.copy(filters = it.filters - filter) }
+                render()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
 
     private fun choose(app: PackageId, label: String) {
         val values = listOf(true, null, false)
@@ -86,8 +109,11 @@ class NotificationAppsActivity : Activity() {
         var rows: List<Row> = emptyList()
 
         override fun getItemCount() = rows.size
-        override fun getItemViewType(position: Int) =
-            if (rows[position].app == null) R.layout.item_header else R.layout.item_notification_app
+        override fun getItemViewType(position: Int) = when {
+            rows[position].filter != null -> R.layout.item_filter
+            rows[position].app == null -> R.layout.item_header
+            else -> R.layout.item_notification_app
+        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
             object : RecyclerView.ViewHolder(layoutInflater.inflate(viewType, parent, false)) {}
@@ -97,6 +123,7 @@ class NotificationAppsActivity : Activity() {
             val view = holder.itemView
             val work = if (row.app?.profile == WORK) " · ${getString(R.string.tab_work)}" else ""
             view.findViewById<TextView>(R.id.label).text = row.label + work
+            row.filter?.let { filter -> view.setOnClickListener { confirmRemove(filter) } }
             val app = row.app ?: return
             view.findViewById<ImageView>(R.id.icon).setImageDrawable(row.icon ?: packageManager.defaultActivityIcon)
             view.setOnClickListener { choose(app, row.label) }
