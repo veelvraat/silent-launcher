@@ -43,8 +43,8 @@ data class ScreenLayout(val screen: Screen?, val config: LauncherConfig)
  * The layouts of all screens the user has changed something on. Any other screen shows a copy of the most
  * similar one, made anew each time, so that a layout seen only once by accident never gets outdated.
  *
- * The lock, the notification rules, the hidden status bar, the swipe down and the number and order of pages are
- * shared. The configs in [saved] do not hold the first four; [forScreen] fills them in.
+ * The number and order of pages are shared, and so are the lock, the notification rules and filters, the hidden status
+ * bar and the swipe down. The configs in [saved] hold only the pages of these; [forScreen] fills in the others.
  */
 data class Layouts(
     val saved: List<ScreenLayout> = emptyList(),
@@ -52,6 +52,7 @@ data class Layouts(
     val notificationRules: List<NotificationRule> = emptyList(),
     val hideStatusBar: Boolean = false,
     val swipeDown: Boolean = true,
+    val filters: List<NotificationFilter> = emptyList(),
 ) {
     val widgets get() = saved.flatMap { it.config.widgets }
 
@@ -67,7 +68,7 @@ data class Layouts(
         return (own ?: derived(screen))
             .copy(
                 locked = locked, notificationRules = notificationRules, hideStatusBar = hideStatusBar,
-                swipeDown = swipeDown,
+                swipeDown = swipeDown, filters = filters,
             )
     }
 
@@ -85,7 +86,7 @@ data class Layouts(
     fun with(screen: Screen, config: LauncherConfig): Layouts {
         val shared = copy(
             locked = config.locked, notificationRules = config.notificationRules, hideStatusBar = config.hideStatusBar,
-            swipeDown = config.swipeDown,
+            swipeDown = config.swipeDown, filters = config.filters,
         )
         return if (!isSaved(screen) && config == shared.forScreen(screen)) shared else shared.put(screen, config)
     }
@@ -110,7 +111,9 @@ data class Layouts(
     fun normalized() = mapConfigs(LauncherConfig::normalized).padded()
 
     private fun put(screen: Screen, config: LauncherConfig): Layouts {
-        val own = config.copy(locked = false, notificationRules = emptyList(), hideStatusBar = false, swipeDown = true)
+        val own = config.copy(
+            locked = false, notificationRules = emptyList(), hideStatusBar = false, swipeDown = true, filters = emptyList(),
+        )
         val layout = ScreenLayout(screen, own)
         val index = saved.indexOfFirst { it.screen?.matches(screen) == true }
         return copy(saved = if (index < 0) saved + layout else saved.toMutableList().also { it[index] = layout }).padded()
@@ -168,6 +171,9 @@ data class Layouts(
             JSONObject().put("package", it.app.name).put("profile", it.app.profile)
                 .put("label", it.label).put("important", it.important)
         }))
+        .put("notificationFilters", JSONArray(filters.map {
+            JSONObject().put("important", it.important).put("all", JSONArray(it.expressions.map(Expression::text)))
+        }))
         .toString(2)
 
     companion object {
@@ -194,6 +200,10 @@ data class Layouts(
                 }.distinctBy { it.app },
                 hideStatusBar = json.optJSONObject("settings")?.optBoolean("hideStatusBar") ?: false,
                 swipeDown = json.optJSONObject("settings")?.optBoolean("swipeDown", true) ?: true,
+                filters = json.optJSONArray("notificationFilters")?.objects().orEmpty().map {
+                    val all = it.getJSONArray("all")
+                    NotificationFilter((0 until all.length()).map { i -> Expression(all.getString(i)) }, it.getBoolean("important"))
+                }.distinct(),
             ).withDistinctWidgets()
         }
 

@@ -1,8 +1,10 @@
 package io.github.veelvraat.silentlauncher
 
+import android.app.AlertDialog
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Person
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
@@ -13,6 +15,8 @@ import android.provider.Settings
 import android.service.notification.StatusBarNotification
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import org.junit.After
@@ -300,25 +304,113 @@ class NotificationsTest : LauncherTest() {
         service.onListenerConnected()
         swipeRight()
         choose(0, 3)
-        val dialog = ShadowAlertDialog.getLatestAlertDialog()
-        val text = dialog.findViewById<TextView>(android.R.id.message).text.toString()
+        val intent = shadowOf(activity).nextStartedActivity
+        fun open() = Robolectric.buildActivity(NotificationDetailsActivity::class.java, intent)
+        var controller = open().setup()
+        var screen = controller.get()
+        fun line(start: String) = screen.findViewById<ViewGroup>(R.id.details).let { list ->
+            (0 until list.childCount).map { list.getChildAt(it) as TextView }.first { it.text.trim().startsWith(start) }
+        }
+        fun expression(i: Int) = screen.findViewById<ViewGroup>(R.id.expressions).getChildAt(i)
+        fun View.text(id: Int) = findViewById<TextView>(id).text.toString()
+        screen.findViewById<View>(R.id.copy).performClick()
+        val text = context.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text
         for (part in listOf(
             "packageName: app.mapy", "tag: tag", "channelId: chat", "category: msg", "(AUTO_CANCEL)",
             "contentIntent: PendingIntent of ${context.packageName}", "title: Odpowiedz", "android.messages[0]",
-            "text: Cześć\n      co słychać?", "sender: Anna", "Person Anna",
+            "text: Cześć\n      co słychać?", "sender: Anna", "Person Anna", "\n\nextras\n",
         )) assertTrue(part, part in text)
-        dialog.dismiss()
+
+        // Tapped fields become expressions that are true for this notification.
+        assertEquals(View.GONE, screen.findViewById<View>(R.id.filter).visibility)
+        line("text: Cześć").performClick()
+        line("category").performClick()
+        line("tag").performClick()
+        assertEquals("extras.android.messages[0].text~^Cześć\\nco słychać\\?$", expression(0).text(R.id.expression))
+        assertEquals("Prawda dla tego powiadomienia", expression(0).text(R.id.result))
+        expression(1).findViewById<View>(R.id.sign).performClick()
+        assertEquals("Fałsz dla tego powiadomienia", expression(1).text(R.id.result))
+        screenshot("filter", screen)
+        controller = controller.recreate()
+        screen = controller.get()
+        assertEquals("-", expression(1).text(R.id.sign))
+        expression(2).findViewById<View>(R.id.remove).performClick()
+
+        val category = expression(1).findViewById<EditText>(R.id.expression)
+        category.setText("Notification.category~(call")
+        screen.findViewById<View>(R.id.add_hidden).performClick()
+        assertEquals("To nie jest poprawne wyrażenie", expression(1).text(R.id.result))
+        assertFalse(screen.isFinishing)
+        category.setText("Notification.category~call")
+        screen.findViewById<View>(R.id.add_hidden).performClick()
+        assertTrue(screen.isFinishing)
+        val filter = store.load().filters.single()
+        assertFalse(filter.important)
+        assertEquals("-Notification.category~call", filter.expressions[1].text)
+
+        // It hides the notification, until it is removed in the settings.
+        this.controller.pause().stop()
+        this.controller.restart().start().resume()
+        idle()
+        assertEquals(0, shown.adapter!!.itemCount)
+        this.controller.pause().stop()
+        val settings = Robolectric.buildActivity(NotificationAppsActivity::class.java).setup().get()
+        idle()
+        val rows = settings.findViewById<RecyclerView>(R.id.list)
+        assertEquals("Filtry: nieważne (ukryte)", rows.findViewHolderForAdapterPosition(0)!!.itemView.text(R.id.label))
+        screenshot("filters", settings)
+        rows.findViewHolderForAdapterPosition(1)!!.itemView.performClick()
+        ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        assertTrue(store.load().filters.isEmpty())
+        this.controller.restart().start().resume()
+        idle()
+        assertEquals(1, shown.adapter!!.itemCount)
 
         service.cancelNotification(sbn.key)
-        choose(0, 3)
+        assertTrue(open().create().get().isFinishing)
         assertEquals("Tego powiadomienia już nie ma", ShadowToast.getTextOfLatestToast())
     }
 
-    @Test fun nestedExtrasAreIndented() {
+    @Test fun nestedExtrasHavePaths() {
         val sbn = posted(1, "Tytuł")
         sbn.notification.extras.putBundle("own", Bundle().apply { putIntArray("numbers", intArrayOf(1, 2)) })
-        val text = describe(sbn, null)
-        assertTrue(text, "android.title: Tytuł" in text && "own\n    numbers: [1, 2]" in text)
+        val lines = describe(sbn, null)
+        assertTrue(lines.text(), "android.title: Tytuł" in lines.text() && "own\n    numbers: [1, 2]" in lines.text())
+        assertEquals("[1, 2]", lines.fields()["extras.own.numbers"])
+        assertEquals("app.mapy", lines.fields()["StatusBarNotification.packageName"])
+    }
+
+    @Test fun expressions() {
+        val fields = mapOf("extras.android.title" to "Wyprzedaż (-50%)\nteraz", "Notification.category" to "promo")
+        fun check(text: String) = Expression(text).let { if (it.isValid) it.matches(fields) else null }
+        assertEquals(true, check("+extras.android.title~Wyprzedaż"))
+        assertEquals(false, check("-extras.android.title~Wyprzedaż"))
+        assertEquals(false, check("+extras.android.title~wyprzedaż"))
+        assertEquals(true, check("+extras.android.title~(?i)wyprzedaż.*50%"))
+        assertEquals(false, check("+Notification.category~^pro$"))
+        assertEquals("missing", false, check("+extras.android.text~"))
+        assertEquals("missing", true, check("-extras.android.text~"))
+        for (text in listOf("", "+", "extras.a~b", "+extras.a", "+extras.~b", "+extras~b", "+Ranking.rank~1", "+extras.a~(b")) {
+            assertEquals(text, null, check(text))
+        }
+        for (value in listOf("a.b|c\\d [x] {1} (?) ^$ *+\nend", "", "y".repeat(59) + "😀 long")) {
+            val expression = Expression.forValue("extras.a", value)
+            assertTrue(expression.text, expression.isValid && expression.matches(mapOf("extras.a" to value)))
+            assertFalse(expression.text, expression.matches(mapOf("extras.a" to "z$value")))
+        }
+    }
+
+    @Test fun filtersWinOverAppsAndImportantOnesOverTheRest() {
+        fun of(app: PackageId, title: String, time: Long) = entry(app, title, time).copy(fields = mapOf("extras.t" to title))
+        val all = listOf(of(mapy, "a", 1), of(mapy, "b", 2), of(radio, "c", 3), of(radio, "both", 4), of(radio, "d", 5))
+        fun filter(important: Boolean, vararg all: String) = NotificationFilter(all.map(::Expression), important)
+        val config = LauncherConfig(filters = listOf(
+            filter(true, "+extras.t~a"), filter(false, "+extras.t~c"), filter(true, "+extras.t~both"),
+            filter(false, "+extras.t~both"), filter(false, "+extras.t~d", "-extras.t~d"), filter(false), filter(false, "+extras.t~(d"),
+        )).withRule(mapy, "Mapy", false)
+        assertEquals(listOf("both", "a", "d"), visibleNotifications(all, config).map { it.title })
+        assertEquals(mapOf(mapy to 1, radio to 2), badgeCounts(all, config))
     }
 
     @Test fun accessIsReadFromTheSystemSetting() {

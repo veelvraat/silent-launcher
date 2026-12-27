@@ -1,5 +1,6 @@
 package io.github.veelvraat.silentlauncher
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherActivityInfo
@@ -129,9 +130,9 @@ abstract class LauncherTest {
         idle()
     }
 
-    protected fun screenshot(name: String) {
+    protected fun screenshot(name: String, screen: Activity = activity) {
         val dir = System.getProperty("screenshots") ?: return
-        val view = activity.window.decorView
+        val view = screen.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap).apply { drawColor(Color.rgb(40, 80, 90)) })
         File(dir).mkdirs()

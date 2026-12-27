@@ -34,6 +34,11 @@
         </activity>
         <activity android:name=".SettingsActivity" android:exported="false" android:theme="@style/Theme.Screen" />
         <activity android:name=".NotificationAppsActivity" android:exported="false" android:theme="@style/Theme.Screen" />
+        <activity
+            android:name=".NotificationDetailsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Screen"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".WidgetPickerActivity" android:exported="false" android:theme="@style/Theme.Screen" />
 
         <!-- Works only after the user allows notification access in the system settings. -->

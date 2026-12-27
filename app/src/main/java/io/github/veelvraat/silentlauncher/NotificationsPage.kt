@@ -9,7 +9,6 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherApps
-import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
@@ -27,7 +26,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.text.DateFormat
 
-/** The page to the left of the home screen: all notifications, with those from important apps first. */
+/** The page to the left of the home screen: all notifications, with the important ones first. */
 class NotificationsPage(private val activity: Activity, private val home: HomeScreen, private val host: HomeScreen.Host) {
     private class Row(val entry: NotificationEntry, val app: AppEntry?, val label: String)
 
@@ -125,24 +124,10 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
                         home.update { it.withRule(app, row.label, false) }
                         activity.toast(R.string.hidden_done)
                     }
-                    3 -> showDetails(row)
+                    3 -> activity.startActivity(NotificationDetailsActivity.intent(activity, row.entry, row.label))
                 }
             }
             .show()
-    }
-
-    private fun showDetails(row: Row) {
-        val details = Notifications.details(row.entry) ?: return activity.toast(R.string.notification_gone)
-        val dialog = AlertDialog.Builder(activity)
-            .setTitle(row.label)
-            .setMessage(details)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
-        dialog.findViewById<TextView>(android.R.id.message).apply {
-            typeface = Typeface.MONOSPACE
-            textSize = 12f
-            setTextIsSelectable(true)
-        }
     }
 
     private fun openSettings(row: Row) {
