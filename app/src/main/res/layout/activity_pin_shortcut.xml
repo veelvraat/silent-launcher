@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center_horizontal" android:orientation="vertical"
+    android:paddingHorizontal="24dp" android:paddingTop="24dp" android:paddingBottom="8dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:textColor="@color/text" android:textSize="20sp"
+        android:text="@string/shortcut_add_question" />
+    <ImageView android:id="@+id/icon" android:layout_width="56dp" android:layout_height="56dp"
+        android:layout_marginTop="24dp" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/label" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:ellipsize="end" android:gravity="center" android:maxLines="2"
+        android:textColor="@color/text" android:textSize="16sp" />
+    <TextView android:id="@+id/locked" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:gravity="center" android:textColor="@color/hint"
+        android:textSize="14sp" android:text="@string/layout_locked" android:visibility="gone" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:gravity="end" android:orientation="horizontal">
+        <Button android:id="@+id/cancel" style="@style/WelcomeButton" android:text="@android:string/cancel" />
+        <Button android:id="@+id/add" style="@style/WelcomeButton" android:text="@string/shortcut_add" />
+    </LinearLayout>
+</LinearLayout>

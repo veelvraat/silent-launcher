@@ -27,6 +27,7 @@ import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.`when`
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -421,6 +422,145 @@ class HomeScreenTest : LauncherTest() {
         assertTrue(menuIsOpen())
         controller.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
         assertFalse(menuIsOpen())
+    }
+
+    // Shortcuts that apps put on the home screen
+
+    private fun pinned(name: String, x: Int, y: Int, profile: String = PERSONAL) =
+        ShortcutItem(ShortcutId(PackageId("app.chrome", profile), "id-$name"), name, x, y)
+
+    /** Waits for the loader, too. */
+    private fun settle() = repeat(10) { Thread.sleep(20); idle() }
+
+    /** An app such as a browser asks to add a shortcut. Like the real system, this one pins it when it is accepted. */
+    private fun ask(info: android.content.pm.ShortcutInfo, works: Boolean = true): PinShortcutActivity {
+        val inner = Class.forName("android.content.pm.IPinItemRequest")
+        val system = java.lang.reflect.Proxy.newProxyInstance(inner.classLoader, arrayOf(inner)) { _, method, _ ->
+            when (method.name) {
+                "isValid" -> true
+                "getShortcutInfo" -> info
+                "accept" -> { if (works) launcherApps.pinned += info; works }
+                else -> null
+            }
+        }
+        val type = android.content.pm.LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT
+        val request = ReflectionHelpers.callConstructor(
+            android.content.pm.LauncherApps.PinItemRequest::class.java,
+            ReflectionHelpers.ClassParameter(inner, system), ReflectionHelpers.ClassParameter(Int::class.java, type),
+        )
+        launcherApps.pinRequest = request
+        return Robolectric.buildActivity(PinShortcutActivity::class.java).setup().get()
+    }
+
+    private fun PinShortcutActivity.press(button: Int) = findViewById<View>(button).performClick()
+
+    @Test fun systemFindsTheScreenThatConfirmsShortcuts() {
+        val intent = Intent(android.content.pm.LauncherApps.ACTION_CONFIRM_PIN_SHORTCUT).setPackage(context.packageName)
+        val found = context.packageManager.queryIntentActivities(intent, 0).single().activityInfo
+        assertEquals(PinShortcutActivity::class.java.name, found.name)
+        // The system clears the task it starts this in, which must not be the launcher's.
+        assertTrue(found.taskAffinity.isNullOrEmpty())
+    }
+
+    @Test fun shortcutIsAddedStartedMovedAndRemoved() {
+        val info = addShortcut("Caja", 0)
+        startWith(listOf(app("Mapy", 0, 0)))
+        controller.pause().stop()
+        val question = ask(info)
+        assertEquals("Caja", question.findViewById<TextView>(R.id.label).text.toString())
+        screenshot("pin", question)
+        question.press(R.id.add)
+        assertTrue(question.isFinishing)
+        controller.restart().start().resume()
+        settle()
+        assertTrue(app("Mapy", 0, 0) in config.pages[0].items)
+        val item = config.pages[0].items.filterIsInstance<ShortcutItem>().single()
+        val view = workspace.current().childFor(item)!!
+        assertEquals(1f, view.alpha)
+        screenshot("pinned")
+        view.performClick()
+        assertSame(info, launcherApps.startedShortcuts.single())
+        assertTrue("not an app", RecentApps(context).keys().isEmpty())
+
+        drag(cell(item.x, item.y), cell(2, 3))
+        assertTrue(pinned("Caja", 2, 3) in config.pages[0].items)
+        assertEquals(setOf(info), launcherApps.pinned)
+        drag(cell(2, 3), 300f to workspace.windowPosition()[1] + 10f)
+        assertEquals(listOf(app("Mapy", 0, 0)), config.pages[0].items)
+        assertTrue("the system can forget it", launcherApps.pinned.isEmpty())
+    }
+
+    @Test fun shortcutAppearsWhileTheHomeScreenIsVisible() {
+        val info = addShortcut("Caja", 0)
+        startWith(listOf(app("Mapy", 0, 0)))
+        ask(info).press(R.id.add)
+        settle()
+        val item = onScreen().filterIsInstance<ShortcutItem>().single()
+        assertEquals(1f, workspace.current().childFor(item)!!.alpha)
+        // The home screen knows about it, so the next change keeps it.
+        drag(cell(0, 0), cell(3, 3))
+        assertTrue(item in config.pages[0].items)
+    }
+
+    @Test fun shortcutIsNotAddedWhenRefusedFailedOrLocked() {
+        val info = addShortcut("Caja", 0)
+        startWith(emptyList())
+        ask(info).press(R.id.cancel)
+        assertTrue(config.pages[0].items.isEmpty())
+        ask(info, works = false).press(R.id.add)
+        assertTrue(config.pages[0].items.isEmpty())
+        store.save(config.copy(locked = true))
+        val question = ask(info)
+        assertEquals(View.GONE, question.findViewById<View>(R.id.add).visibility)
+        assertEquals(View.VISIBLE, question.findViewById<View>(R.id.locked).visibility)
+        launcherApps.pinRequest = null
+        assertTrue(Robolectric.buildActivity(PinShortcutActivity::class.java).setup().get().isFinishing)
+    }
+
+    @Test fun shortcutFromTheWorkProfileIsKeptApart() {
+        addWorkProfile()
+        val info = addShortcut("Caja", 0, user = work)
+        startWith(emptyList())
+        ask(info).press(R.id.add)
+        settle()
+        assertEquals(listOf(pinned("Caja", 0, 0, WORK)), config.pages[0].items)
+    }
+
+    @Test fun missingShortcutIsGreyUntilItIsBack() {
+        val info = addShortcut("Caja", 0)
+        launcherApps.pinned += info
+        launcherApps.isDefault = false
+        startWith(listOf(pinned("Caja", 1, 1)))
+        fun view() = workspace.current().getChildAt(0)
+        assertEquals(.5f, view().alpha)
+        assertEquals("Caja", view().findViewById<TextView>(R.id.label).text.toString())
+        view().performClick()
+        assertTrue(launcherApps.startedShortcuts.isEmpty())
+        controller.pause().stop()
+        launcherApps.isDefault = true
+        controller.restart().start().resume()
+        settle()
+        assertEquals(1f, view().alpha)
+        `when`(info.isEnabled).thenReturn(false)
+        activity.refreshShortcuts()
+        settle()
+        assertEquals(.5f, view().alpha)
+    }
+
+    @Test fun removingAPageOrAnAppRemovesItsShortcuts() {
+        val info = addShortcut("Caja", 0)
+        launcherApps.pinned += info
+        startWith(emptyList(), listOf(pinned("Caja", 1, 1)))
+        launcherApps.isPaused = true // Must not crash.
+        controller.pause().stop()
+        store.save(config.copy(pages = listOf(Page())))
+        controller.restart().start().resume()
+        assertEquals(setOf(info), launcherApps.pinned)
+        launcherApps.isPaused = false
+        store.save(LauncherConfig(pages = listOf(Page(listOf(pinned("Caja", 1, 1))))))
+        launcherApps.notifyPackageRemoved("app.chrome")
+        idle()
+        assertTrue(config.pages[0].items.isEmpty())
     }
 
     @Test fun appIsUninstalledFromTheDrawer() {

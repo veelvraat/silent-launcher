@@ -50,6 +50,18 @@
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".WidgetPickerActivity" android:exported="false" android:theme="@style/Theme.Screen" />
 
+        <!-- Apps can add shortcuts, and browsers offer to install web apps, only when the launcher has this. Only the system starts it, in a new task. -->
+        <activity
+            android:name=".PinShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Question">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
         <!-- Works only after the user allows notification access in the system settings. -->
         <service
             android:name=".NotificationListener"

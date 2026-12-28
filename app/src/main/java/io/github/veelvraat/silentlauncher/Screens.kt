@@ -58,6 +58,8 @@ data class Layouts(
 ) {
     val widgets get() = saved.flatMap { it.config.widgets }
 
+    val shortcuts get() = saved.flatMap { it.config.shortcuts }
+
     fun isSaved(screen: Screen) = saved.any { it.screen?.matches(screen) == true }
 
     /** Gives a layout from an older version to the screen on which it is first used. */

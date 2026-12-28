@@ -48,6 +48,16 @@ class LayoutTest {
         assertNull(config.place(emptyList(), widget(3, 0, 2, 1)))
     }
 
+    @Test fun shortcutsSurviveAnExport() {
+        val shortcut = ShortcutItem(ShortcutId(PackageId("app.chrome", WORK), "a/b \"c\""), "Caja", 2, 3)
+        val layouts = Layouts().with(phone, LauncherConfig(pages = listOf(Page(listOf(shortcut, app("a", 0, 0))))))
+        val read = Layouts.fromJson(layouts.toJson(withWidgetIds = false))
+        assertEquals(layouts, read)
+        assertEquals(listOf(shortcut.shortcut), read.shortcuts)
+        assertTrue(read.withoutPackage(PackageId("app.chrome", PERSONAL)).shortcuts.isNotEmpty())
+        assertTrue(read.withoutPackage(PackageId("app.chrome", WORK)).shortcuts.isEmpty())
+    }
+
     @Test fun shrinkingTheGridKeepsEverything() {
         val apps = (0 until 6).flatMap { y -> (0 until 5).map { x -> app("$x-$y", x, y) } }
         val big = LauncherConfig(columns = 5, rows = 6, pages = listOf(Page(apps), Page(listOf(widget(0, 0, 5, 6)))))
