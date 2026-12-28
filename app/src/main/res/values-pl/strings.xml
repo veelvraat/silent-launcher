@@ -6,6 +6,10 @@
     <string name="search">Szukaj aplikacji</string>
     <string name="tab_personal">Prywatne</string>
     <string name="tab_work">Praca</string>
+    <string name="work_pause">Wstrzymaj aplikacje służbowe</string>
+    <string name="work_resume">Aplikacje służbowe są wstrzymane. Włącz</string>
+    <string name="work_pause_failed">Android teraz na to nie pozwala</string>
+    <string name="app_paused">wstrzymana</string>
     <string name="empty">Brak aplikacji</string>
     <string name="launch_failed">Nie udało się uruchomić aplikacji</string>
     <string name="page_position">Ekran %1$d z %2$d</string>

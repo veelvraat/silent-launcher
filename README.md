@@ -11,6 +11,8 @@ The card stays until it is closed; the settings have a link to the same guide.
 Home screens:
 
 - The Home button or the system swipe up always returns to the first page.
+- The Work tab has a switch that pauses all work apps, when this is the default launcher (Android 9 and newer).
+  Icons of paused apps are grey everywhere.
 - Hold an app in the drawer for its shortcuts, such as a new message, and to uninstall it, or keep holding and drag it to
   put it on a page. Hold an icon on a page for the same shortcuts. Android shows them only to the default launcher. Drag icons and widgets to move them;
   hold them at the edge of the screen to change the page, or drop them at the top to remove them.
