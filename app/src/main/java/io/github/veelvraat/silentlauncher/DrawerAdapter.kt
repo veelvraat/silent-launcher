@@ -14,6 +14,7 @@ class DrawerAdapter(
     private val onLaunch: (AppEntry) -> Unit,
     private val onLongPress: (View, AppEntry) -> Unit,
     private val onTab: (work: Boolean) -> Unit,
+    private val onPauseWork: (paused: Boolean) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private class Holder(view: View) : RecyclerView.ViewHolder(view)
 
@@ -21,15 +22,19 @@ class DrawerAdapter(
     private var rows: List<AppEntry?> = emptyList()
     private var hasWork = false
     private var workTab = false
+    private var workPaused = false
+    private var canPauseWork = false
 
     val spans = object : GridLayoutManager.SpanSizeLookup() {
         override fun getSpanSize(position: Int) = if (rows[position] == null) columns else 1
     }
 
-    fun showAll(recent: List<AppEntry>, apps: List<AppEntry>, hasWork: Boolean, workTab: Boolean) {
+    fun showAll(recent: List<AppEntry>, apps: List<AppEntry>, hasWork: Boolean, workTab: Boolean, workPaused: Boolean, canPauseWork: Boolean) {
         rows = recent + null + apps
         this.hasWork = hasWork
         this.workTab = workTab
+        this.workPaused = workPaused
+        this.canPauseWork = canPauseWork
         notifyDataSetChanged()
     }
 
@@ -50,12 +55,21 @@ class DrawerAdapter(
         if (app == null) {
             bindTab(view.findViewById(R.id.tab_personal), work = false)
             bindTab(view.findViewById(R.id.tab_work), work = true)
+            view.findViewById<TextView>(R.id.pause_work).apply {
+                visibility = if (workTab && canPauseWork) View.VISIBLE else View.GONE
+                setText(if (workPaused) R.string.work_resume else R.string.work_pause)
+                setOnClickListener { onPauseWork(!workPaused) }
+            }
             return
         }
         view.findViewById<ImageView>(R.id.icon).setImageDrawable(app.icon)
         view.findViewById<TextView>(R.id.label).text = app.label
-        view.contentDescription =
-            if (app.isWork) "${app.label}, ${view.context.getString(R.string.tab_work)}" else app.label
+        view.alpha = if (app.isPaused) PAUSED_ALPHA else 1f
+        view.contentDescription = listOfNotNull(
+            app.label,
+            if (app.isWork) view.context.getString(R.string.tab_work) else null,
+            if (app.isPaused) view.context.getString(R.string.app_paused) else null,
+        ).joinToString()
         view.setOnClickListener { onLaunch(app) }
         view.setOnLongClickListener { onLongPress(view, app); true }
     }
@@ -66,3 +80,6 @@ class DrawerAdapter(
         tab.setOnClickListener { onTab(work) }
     }
 }
+
+/** Icons that are there but do not open as usual. */
+const val PAUSED_ALPHA = 0.5f

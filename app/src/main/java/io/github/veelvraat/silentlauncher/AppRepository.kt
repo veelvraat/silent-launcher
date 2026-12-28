@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import androidx.annotation.RequiresApi
 import java.text.Collator
 
 class AppEntry(
@@ -22,6 +23,8 @@ class AppEntry(
     val key: String,
     /** Apps that came with the phone cannot be uninstalled. */
     val canUninstall: Boolean = true,
+    /** The user or the administrator has paused the work profile or this app. Android explains that when it is opened. */
+    val isPaused: Boolean = false,
 ) {
     val searchName = normalize(label)
     val isWork get() = profile == WORK
@@ -33,13 +36,14 @@ class AppList(
     val hasWorkProfile: Boolean,
     /** What apps have put on the home screen. */
     val pinned: Map<ShortcutId, PinnedShortcut> = emptyMap(),
+    val isWorkPaused: Boolean = false,
 ) {
     val byId = apps.associateBy { it.id }
 
     /** An app can have several icons; the first one stands for it. */
     val byPackage = apps.reversed().associateBy { it.id.packageId }
 
-    fun withPinned(pinned: Map<ShortcutId, PinnedShortcut>) = AppList(apps, hasWorkProfile, pinned)
+    fun withPinned(pinned: Map<ShortcutId, PinnedShortcut>) = AppList(apps, hasWorkProfile, pinned, isWorkPaused)
 }
 
 class AppRepository(private val context: Context) {
@@ -54,6 +58,7 @@ class AppRepository(private val context: Context) {
         val apps = profiles.flatMap { user ->
             val profile = profileOf(user)
             val serial = userManager.getSerialNumberForUser(user)
+            val isPaused = userManager.isQuietModeEnabled(user)
             // The profile can disappear while we load it.
             val activities = try {
                 launcherApps.getActivityList(null, user)
@@ -65,10 +70,18 @@ class AppRepository(private val context: Context) {
                     it.componentName, user, it.label.toString(), it.getBadgedIcon(density), profile,
                     key = "${it.componentName.flattenToShortString()}#$serial",
                     canUninstall = it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0,
+                    isPaused = isPaused || it.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED != 0,
                 )
             }
         }.sortedWith { a, b -> collator.compare(a.label, b.label) }
-        return AppList(apps, profiles.any(::isWork))
+        val work = profiles.firstOrNull(::isWork)
+        return AppList(apps, work != null, isWorkPaused = work != null && userManager.isQuietModeEnabled(work))
+    }
+
+    /** Only for the default launcher. When the profile needs a password first, the system asks for it. */
+    @RequiresApi(28)
+    fun pauseWork(paused: Boolean) {
+        profiles.firstOrNull(::isWork)?.let { userManager.requestQuietModeEnabled(paused, it) }
     }
 
     fun profileOf(user: UserHandle): String = when {

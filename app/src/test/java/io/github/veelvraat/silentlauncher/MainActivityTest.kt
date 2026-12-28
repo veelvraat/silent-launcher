@@ -151,6 +151,46 @@ class MainActivityTest : LauncherTest() {
         screenshot("work")
     }
 
+    @Test fun workAppsArePausedAndTurnedOnFromTheWorkTab() {
+        if (android.os.Build.VERSION.SDK_INT < 29) return // Robolectric cannot pause a profile there.
+        val users = context.getSystemService(android.os.UserManager::class.java)
+        val managed = 0x20 // UserInfo.FLAG_MANAGED_PROFILE
+        shadowOf(users).addProfile(personal.hashCode(), work.hashCode(), "Work", managed)
+        listOf("Poczta", "Mapy", "Arkusze").forEach { addApp(it, work) }
+        @Suppress("DEPRECATION")
+        shadowOf(context.getSystemService(android.app.role.RoleManager::class.java))
+            .addHeldRole(android.app.role.RoleManager.ROLE_HOME)
+        start()
+        swipe(1200f, 700f)
+        fun switch() = list.findViewById<TextView>(R.id.pause_work)
+        fun settle() = repeat(20) { Thread.sleep(20); idle() }
+        assertEquals("only on the work tab", View.GONE, switch().visibility)
+        list.findViewById<View>(R.id.tab_work).performClick()
+        idle()
+        assertEquals("Wstrzymaj aplikacje służbowe", switch().text.toString())
+        switch().performClick()
+        settle()
+        assertTrue(users.isQuietModeEnabled(work))
+        assertEquals(listOf("|", "Arkusze, Praca, wstrzymana", "Mapy, Praca, wstrzymana", "Poczta, Praca, wstrzymana"), rows())
+        assertEquals(.5f, list.findViewHolderForAdapterPosition(1)!!.itemView.alpha)
+        screenshot("paused")
+        switch().performClick()
+        settle()
+        assertFalse(users.isQuietModeEnabled(work))
+        assertEquals(listOf("|", "Arkusze, Praca", "Mapy, Praca", "Poczta, Praca"), rows())
+        assertEquals(1f, list.findViewHolderForAdapterPosition(1)!!.itemView.alpha)
+    }
+
+    @Test fun anotherDefaultLauncherHidesTheWorkSwitch() {
+        if (android.os.Build.VERSION.SDK_INT < 29) return // There, this is the only launcher and so the default one.
+        addWorkProfile()
+        start()
+        swipe(1200f, 700f)
+        list.findViewById<View>(R.id.tab_work).performClick()
+        idle()
+        assertEquals(View.GONE, list.findViewById<View>(R.id.pause_work).visibility)
+    }
+
     @Test @Config(qualifiers = "de-w411dp-h891dp-xhdpi")
     fun otherLanguagesFallBackToEnglish() {
         start()

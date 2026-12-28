@@ -97,6 +97,8 @@ class MainActivity : Activity(), HomeScreen.Host {
             val app = PackageId(packageName, repository.profileOf(user))
             if (homeScreen.config.shortcuts.any { it.app == app }) refreshShortcuts()
         }
+        override fun onPackagesSuspended(names: Array<out String>, user: UserHandle) = reload()
+        override fun onPackagesUnsuspended(names: Array<out String>, user: UserHandle) = reload()
         override fun onPackagesAvailable(names: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
         override fun onPackagesUnavailable(names: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
     }
@@ -118,7 +120,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         list = findViewById(R.id.list)
 
         columns = drawerColumns(resources.configuration)
-        adapter = DrawerAdapter(columns, ::launch, ::holdInDrawer) { work -> workTab = work; render() }
+        adapter = DrawerAdapter(columns, ::launch, ::holdInDrawer, { work -> workTab = work; render() }, ::pauseWork)
         list.adapter = adapter
         list.layoutManager = GridLayoutManager(this, columns).apply { spanSizeLookup = adapter.spans }
 
@@ -339,6 +341,18 @@ class MainActivity : Activity(), HomeScreen.Host {
         return menu
     }
 
+    /** The list loads again when the system reports the change. */
+    private fun pauseWork(paused: Boolean) {
+        if (Build.VERSION.SDK_INT < 28) return
+        loader.execute {
+            try {
+                repository.pauseWork(paused)
+            } catch (_: SecurityException) {
+                main.post { toast(R.string.work_pause_failed) }
+            }
+        }
+    }
+
     /** The system asks before it does anything. */
     private fun uninstall(app: AppEntry) {
         val request = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.component.packageName, null))
@@ -408,7 +422,10 @@ class MainActivity : Activity(), HomeScreen.Host {
             val recent = recentApps.keys().mapNotNull(byKey::get).take(2 * columns)
             val showWork = workTab && data.hasWorkProfile
             results = emptyList()
-            adapter.showAll(recent, data.apps.filter { it.isWork == showWork }, data.hasWorkProfile, showWork)
+            adapter.showAll(
+                recent, data.apps.filter { it.isWork == showWork }, data.hasWorkProfile, showWork,
+                data.isWorkPaused, canPauseWork = showWork && Build.VERSION.SDK_INT >= 28 && isDefaultLauncher(),
+            )
         } else {
             results = filterByName(data.apps, query) { it.searchName }
             adapter.showResults(results)

@@ -197,6 +197,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         view.contentDescription = listOfNotNull(
             app.label,
             if (app.isWork) activity.getString(R.string.tab_work) else null,
+            if (app.isPaused) activity.getString(R.string.app_paused) else null,
             if (count > 0) activity.resources.getQuantityString(R.plurals.notification_count, count, count) else null,
         ).joinToString()
     }
@@ -224,10 +225,11 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         if (app != null) {
             showBadge(view, item)
             icon.setImageDrawable(app.icon)
+            if (app.isPaused) view.alpha = PAUSED_ALPHA
             view.setOnClickListener { host.launch(app) }
         } else if (apps != null) {
             icon.setImageDrawable(activity.packageManager.defaultActivityIcon)
-            view.alpha = 0.5f
+            view.alpha = PAUSED_ALPHA
             view.setOnClickListener { activity.toast(R.string.app_missing) }
         }
         return view
@@ -242,7 +244,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         if (pinned != null && pinned.info.isEnabled) {
             view.setOnClickListener { host.launch(pinned) }
         } else if (apps != null) {
-            view.alpha = 0.5f
+            view.alpha = PAUSED_ALPHA
             view.setOnClickListener { activity.toast(R.string.shortcut_missing) }
         }
         return view
