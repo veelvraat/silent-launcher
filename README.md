@@ -36,6 +36,8 @@ Home screens:
 - Every screen size and orientation has its own grid, icons and widgets, so a foldable can look different
   when it is unfolded, and again when it is turned. A new screen shows a copy of the most similar one until you
   change something on it. The number and order of pages, the lock, the hidden status bar, the swipe down, the marked apps and the filters are the same everywhere.
+- On a new phone that restores an Android backup, widgets are connected again by themselves. After importing a JSON file, tap
+  each one to connect it.
 - The settings can make the launcher add each app that you install to the first free place, on all screens. This is off by
   default, and it waits while the layout is locked.
 - The settings lock the layout, change the grid, icon labels and icon size, hide the status bar,

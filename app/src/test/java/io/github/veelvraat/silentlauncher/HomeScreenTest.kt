@@ -502,6 +502,38 @@ class HomeScreenTest : LauncherTest() {
         assertEquals(listOf(widget.widgetId), AppWidgetHost(context, 1).appWidgetIds.toList())
     }
 
+    @Test fun widgetsFromABackupAreConnectedAgain() {
+        installClock()
+        val old = WidgetItem(AppId(clock.flattenToShortString(), PERSONAL), 5, 0, 0, 2, 2)
+        val gone = WidgetItem(AppId("app.gone/.Widget", PERSONAL), 6, 2, 0, 2, 2)
+        val manager = AppWidgetManager.getInstance(context)
+        val host = AppWidgetHost(context, 1)
+        FakeWidgetHost.ids += listOf(16, 17)
+        manager.bindAppWidgetIdIfAllowed(16, personal, clock, null)
+        startWith(listOf(old, gone))
+        assertEquals("kept until their new ids are known", listOf(16, 17), host.appWidgetIds.toList())
+        assertFalse(workspace.current().childFor(old) is AppWidgetHostView)
+
+        fun news(hostId: Int) = Intent(AppWidgetManager.ACTION_APPWIDGET_HOST_RESTORED).setPackage(context.packageName)
+            .putExtra(AppWidgetManager.EXTRA_HOST_ID, hostId)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_OLD_IDS, intArrayOf(5, 6))
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(16, 17))
+        assertEquals(1, context.packageManager.queryBroadcastReceivers(news(1), 0).size)
+        WidgetsRestoredReceiver().onReceive(context, news(2))
+        assertEquals("another host", listOf(5, 6), config.widgets.map { it.widgetId })
+        WidgetsRestoredReceiver().onReceive(context, news(1))
+        idle()
+        assertEquals(listOf(16, 17), config.widgets.map { it.widgetId })
+        assertTrue("at once", workspace.current().childFor(old.copy(widgetId = 16)) is AppWidgetHostView)
+        assertFalse("its app is not installed yet", workspace.current().childFor(gone.copy(widgetId = 17)) is AppWidgetHostView)
+
+        // Later, ids that nothing uses are freed as always.
+        FakeWidgetHost.ids += 18
+        manager.bindAppWidgetIdIfAllowed(18, personal, clock, null)
+        controller.pause().stop().restart().start().resume()
+        assertEquals(listOf(16, 17), host.appWidgetIds.toList())
+    }
+
     @Test fun widgetFromAnAppNeedsThePermission() {
         installClock()
         val widgets = Shadow.extract<FakeWidgetManager>(AppWidgetManager.getInstance(context)).apply { bindingAllowed = false }

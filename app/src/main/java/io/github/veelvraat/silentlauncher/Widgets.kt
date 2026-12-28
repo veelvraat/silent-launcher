@@ -42,13 +42,17 @@ class Widgets(private val activity: Activity, private val home: HomeScreen) {
 
     /** The live view, or null when the widget is not connected on this device. */
     fun viewFor(item: WidgetItem): AppWidgetHostView? {
-        if (item.widgetId <= 0) return null
-        val info = manager.getAppWidgetInfo(item.widgetId)
-        if (info == null) return null
-        // After restoring a backup, an id may belong to another widget.
-        if (info.provider != ComponentName.unflattenFromString(item.provider.component)) return null
+        val info = infoFor(item) ?: return null
         return views.getOrPut(item.widgetId) { host.createView(activity.applicationContext, item.widgetId, info) }
     }
+
+    private fun infoFor(item: WidgetItem): AppWidgetProviderInfo? {
+        if (item.widgetId <= 0) return null
+        // After restoring a backup, an id may belong to another widget.
+        return manager.getAppWidgetInfo(item.widgetId)?.takeIf { it.provider == item.component }
+    }
+
+    private val WidgetItem.component get() = ComponentName.unflattenFromString(provider.component)
 
     fun forgetViewsExcept(config: LauncherConfig) = views.keys.retainAll(config.widgets.map { it.widgetId }.toSet())
 
@@ -59,8 +63,16 @@ class Widgets(private val activity: Activity, private val home: HomeScreen) {
 
     /** Frees ids that nothing uses, such as after an import or an interrupted "add widget". */
     fun deleteUnused() {
-        val used = home.usedWidgets() + listOfNotNull(pending?.id)
-        host.appWidgetIds.filter { it !in used }.forEach(::delete)
+        val widgets = home.usedWidgets()
+        val used = widgets.map { it.widgetId } + listOfNotNull(pending?.id)
+        val unused = host.appWidgetIds.filter { it !in used }
+        if (unused.isEmpty()) return
+        // Widgets from a backup may be here before WidgetsRestoredReceiver gets their new ids. Their apps may be missing yet.
+        val missing = widgets.filter { it.widgetId > 0 && infoFor(it) == null }.map { it.component }
+        unused.filter { id ->
+            val info = manager.getAppWidgetInfo(id)
+            if (info == null) missing.isEmpty() else info.provider !in missing
+        }.forEach(::delete)
     }
 
     fun pick() = activity.startActivityForResult(Intent(activity, WidgetPickerActivity::class.java), REQUEST_PICK)
