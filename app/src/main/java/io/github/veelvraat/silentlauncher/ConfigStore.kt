@@ -55,4 +55,9 @@ class ConfigStore(context: Context) {
             throw e
         }
     }
+
+    companion object {
+        /** Set while the home screen is visible, which it can be next to the window that changes the file. */
+        var onChangedElsewhere: (() -> Unit)? = null
+    }
 }

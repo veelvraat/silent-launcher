@@ -23,6 +23,10 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     interface Host {
         val appList: AppList?
         fun launch(app: AppEntry)
+        fun launch(shortcut: PinnedShortcut)
+
+        /** Loads [AppList.pinned] again and renders. */
+        fun refreshShortcuts()
 
         /** A menu with the app's shortcuts, empty when it has none. More can be added before it is shown. */
         fun appMenu(anchor: View, app: AppEntry): PopupMenu
@@ -32,6 +36,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     }
 
     val widgets = Widgets(activity, this)
+    private val shortcuts = Shortcuts(activity)
     val workspace: Workspace = activity.findViewById(R.id.workspace)
     var config = store.load().normalized()
         private set
@@ -60,13 +65,9 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         welcome.onStart()
         started = true
         widgets.startListening()
-        // The settings screen may have changed the file.
-        val stored = store.load().normalized()
-        if (stored != config) {
-            config = stored
-            store.save(config)
-            render()
-        }
+        // The settings screen or a new shortcut may have changed the file.
+        readAgain()
+        ConfigStore.onChangedElsewhere = ::readAgain
         widgets.deleteUnused()
         NotificationListener.reconnect(activity)
         Notifications.onChanged = ::showNotifications
@@ -75,10 +76,26 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
 
     fun onStop() {
         started = false
+        ConfigStore.onChangedElsewhere = null
         Notifications.onChanged = null
         cancelModes()
         widgets.stopListening()
     }
+
+    private fun readAgain() {
+        val stored = store.load().normalized()
+        if (stored != config) {
+            config = stored
+            store.save(config)
+            keepUsedShortcuts()
+            render()
+        }
+        // New ones, or all of them when this has just become the default launcher.
+        val pinned = host.appList?.pinned ?: return
+        if (config.shortcuts.any { it !in pinned }) host.refreshShortcuts()
+    }
+
+    private fun keepUsedShortcuts() = shortcuts.keepOnly((store.layouts().shortcuts + config.shortcuts).toSet())
 
     /** Returns true when there was something to close. */
     fun cancelModes(): Boolean {
@@ -150,6 +167,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
             layout.show(page.items.map { item ->
                 item to when (item) {
                     is AppItem -> iconView(item)
+                    is ShortcutItem -> shortcutView(item)
                     is WidgetItem -> widgets.viewFor(item) ?: missingWidgetView(i, item)
                 }
             })
@@ -211,6 +229,21 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
             icon.setImageDrawable(activity.packageManager.defaultActivityIcon)
             view.alpha = 0.5f
             view.setOnClickListener { activity.toast(R.string.app_missing) }
+        }
+        return view
+    }
+
+    private fun shortcutView(item: ShortcutItem): View {
+        val apps = host.appList
+        val pinned = apps?.pinned?.get(item.shortcut)
+        val view = itemView(pinned?.label?.ifEmpty { null } ?: item.label)
+        val icon = view.findViewById<ImageView>(R.id.icon)
+        if (apps != null) icon.setImageDrawable(pinned?.icon ?: activity.packageManager.defaultActivityIcon)
+        if (pinned != null && pinned.info.isEnabled) {
+            view.setOnClickListener { host.launch(pinned) }
+        } else if (apps != null) {
+            view.alpha = 0.5f
+            view.setOnClickListener { activity.toast(R.string.shortcut_missing) }
         }
         return view
     }
@@ -306,9 +339,15 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
             val width = (page.cellWidth * item.w).roundToInt()
             val height = (page.cellHeight * item.h).roundToInt()
             // An icon gets its own picture, because its view may be reused or removed during the drag.
-            val picture = if (item is AppItem || source == null) {
-                iconView(item as AppItem).also { page.measureItem(it, width, height); it.layout(0, 0, width, height) }
-            } else source
+            val picture = when (item) {
+                is AppItem -> iconView(item)
+                is ShortcutItem -> shortcutView(item)
+                is WidgetItem -> source!!
+            }
+            if (picture !== source) {
+                page.measureItem(picture, width, height)
+                picture.layout(0, 0, width, height)
+            }
             shadow = SnapshotView(activity, picture)
             layer.addView(shadow, FrameLayout.LayoutParams(width, height))
             if (source != null) {
@@ -403,6 +442,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
                 overRemove -> if (fromPage != null) {
                     update { it.withPage(fromPage, it.pages[fromPage].items - item) }
                     if (item is WidgetItem) widgets.deleteUnused()
+                    if (item is ShortcutItem) keepUsedShortcuts()
                 }
                 place != null -> drop(place)
                 fromPage == null -> activity.toast(R.string.no_room)
@@ -468,6 +508,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
             val current = workspace.currentPage
             updateAll { it.withPages(store.screen) { pages -> pages.filterIndexed { i, _ -> i != index } } }
             widgets.deleteUnused()
+            keepUsedShortcuts()
             if (index < current) showPage(current - 1, animate = false)
             onRemoved()
         }

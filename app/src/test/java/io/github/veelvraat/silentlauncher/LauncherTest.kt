@@ -3,6 +3,7 @@ package io.github.veelvraat.silentlauncher
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
@@ -39,6 +40,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowLauncherApps
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -51,14 +53,33 @@ class FakeLauncherApps : ShadowLauncherApps() {
     var isDefault = true
     var isPaused = false
 
+    /** The shortcuts on the home screen, as the system remembers them. */
+    val pinned = mutableSetOf<ShortcutInfo>()
+    var pinRequest: LauncherApps.PinItemRequest? = null
+
     @Implementation
     override fun hasShortcutHostPermission() = isDefault
 
     @Implementation
     override fun getShortcuts(query: LauncherApps.ShortcutQuery, user: UserHandle): List<ShortcutInfo> {
         check(!isPaused)
-        return shortcuts.filter { it.userHandle == user }
+        val flags = ReflectionHelpers.getField<Int>(query, "mQueryFlags")
+        val found = if (flags == LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED) pinned else shortcuts
+        return found.filter { it.userHandle == user }
     }
+
+    @Implementation
+    override fun pinShortcuts(packageName: String, ids: List<String>, user: UserHandle) {
+        check(!isPaused)
+        pinned.removeAll { it.`package` == packageName && it.userHandle == user && it.id !in ids }
+        pinned += shortcuts.filter { it.`package` == packageName && it.userHandle == user && it.id in ids }
+    }
+
+    @Implementation
+    fun getPinItemRequest(intent: Intent): LauncherApps.PinItemRequest? = pinRequest
+
+    @Implementation
+    fun getShortcutBadgedIconDrawable(shortcut: ShortcutInfo, density: Int): Drawable? = ColorDrawable(Color.CYAN)
 
     @Implementation
     fun getShortcutIconDrawable(shortcut: ShortcutInfo, density: Int): Drawable? = ColorDrawable(Color.MAGENTA)
@@ -111,6 +132,8 @@ abstract class LauncherTest {
 
     protected fun addShortcut(name: String, rank: Int, fixed: Boolean = false, user: UserHandle = personal): ShortcutInfo {
         val info = mock(ShortcutInfo::class.java)
+        `when`(info.`package`).thenReturn("app.chrome")
+        `when`(info.id).thenReturn("id-$name")
         `when`(info.shortLabel).thenReturn(name)
         `when`(info.rank).thenReturn(rank)
         `when`(info.isEnabled).thenReturn(true)

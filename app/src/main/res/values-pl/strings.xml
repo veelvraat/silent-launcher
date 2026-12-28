@@ -24,6 +24,9 @@
     <string name="no_widgets">Brak widżetów</string>
     <string name="no_room">Brak miejsca na tym ekranie</string>
     <string name="app_missing">Tej aplikacji nie ma na tym urządzeniu</string>
+    <string name="shortcut_missing">Ten skrót jest teraz niedostępny</string>
+    <string name="shortcut_add_question">Dodać do ekranu głównego?</string>
+    <string name="shortcut_add">Dodaj</string>
     <string name="widget_missing">Dotknij, aby podłączyć widżet</string>
     <string name="widget_unavailable">Ten widżet jest niedostępny</string>
     <string name="grid">Siatka ekranów</string>

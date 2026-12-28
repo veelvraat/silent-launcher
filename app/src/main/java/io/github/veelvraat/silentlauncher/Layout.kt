@@ -15,8 +15,12 @@ data class PackageId(val name: String, val profile: String)
 /** Where the notifications of an app go. Apps without a rule are in between. The label names apps that are not installed. */
 data class NotificationRule(val app: PackageId, val label: String, val important: Boolean)
 
+/** A shortcut that an app put on the home screen. The app chose the id. */
+data class ShortcutId(val app: PackageId, val id: String)
+
 /** Something that takes up cells on a home screen page. */
 sealed interface HomeItem {
+    val packageId: PackageId
     val x: Int
     val y: Int
     val w: Int
@@ -29,6 +33,17 @@ sealed interface HomeItem {
 
 /** The label is kept to name apps that are not installed, for example after an import. */
 data class AppItem(val app: AppId, val label: String, override val x: Int = 0, override val y: Int = 0) : HomeItem {
+    override val packageId get() = app.packageId
+    override val w get() = 1
+    override val h get() = 1
+    override fun moved(x: Int, y: Int, w: Int, h: Int) = copy(x = x, y = y)
+}
+
+/** A single thing in an app, such as a web page or a chat, which the app asked to add. */
+data class ShortcutItem(
+    val shortcut: ShortcutId, val label: String, override val x: Int = 0, override val y: Int = 0,
+) : HomeItem {
+    override val packageId get() = shortcut.app
     override val w get() = 1
     override val h get() = 1
     override fun moved(x: Int, y: Int, w: Int, h: Int) = copy(x = x, y = y)
@@ -39,6 +54,7 @@ data class WidgetItem(
     val provider: AppId, val widgetId: Int,
     override val x: Int, override val y: Int, override val w: Int, override val h: Int,
 ) : HomeItem {
+    override val packageId get() = provider.packageId
     override fun moved(x: Int, y: Int, w: Int, h: Int) = copy(x = x, y = y, w = w, h = h)
 }
 
@@ -62,6 +78,7 @@ data class LauncherConfig(
     val filters: List<NotificationFilter> = emptyList(),
 ) {
     val widgets get() = pages.flatMap { it.items }.filterIsInstance<WidgetItem>()
+    val shortcuts get() = pages.flatMap { it.items }.filterIsInstance<ShortcutItem>().map { it.shortcut }
 
     fun ruleFor(app: PackageId) = notificationRules.firstOrNull { it.app == app }
 
@@ -126,9 +143,8 @@ data class LauncherConfig(
     fun mapWidgets(change: (WidgetItem) -> WidgetItem) =
         copy(pages = pages.map { page -> Page(page.items.map { if (it is WidgetItem) change(it) else it }) })
 
-    fun withoutPackage(app: PackageId) = copy(pages = pages.map { page ->
-        Page(page.items.filterNot { (when (it) { is AppItem -> it.app; is WidgetItem -> it.provider }).packageId == app })
-    })
+    fun withoutPackage(app: PackageId) =
+        copy(pages = pages.map { page -> Page(page.items.filterNot { it.packageId == app }) })
 
     /** Only what belongs to one screen; [Layouts] adds the rest. */
     fun toJson(): JSONObject = JSONObject()
@@ -142,6 +158,8 @@ data class LauncherConfig(
                 when (item) {
                     is AppItem -> json.put("type", "app").put("component", item.app.component)
                         .put("profile", item.app.profile).put("label", item.label)
+                    is ShortcutItem -> json.put("type", "shortcut").put("package", item.shortcut.app.name)
+                        .put("profile", item.shortcut.app.profile).put("id", item.shortcut.id).put("label", item.label)
                     is WidgetItem -> json.put("type", "widget").put("component", item.provider.component)
                         .put("profile", item.provider.profile).put("w", item.w).put("h", item.h)
                         .put("widgetId", item.widgetId)
@@ -170,13 +188,18 @@ data class LauncherConfig(
         }
 
         private fun itemFromJson(json: JSONObject): HomeItem? {
-            val app = AppId(json.getString("component"), json.optString("profile", PERSONAL))
+            val profile = json.optString("profile", PERSONAL)
+            fun app() = AppId(json.getString("component"), profile)
             val x = json.optInt("x").coerceIn(0, COLUMNS.last)
             val y = json.optInt("y").coerceIn(0, ROWS.last)
             return when (json.getString("type")) {
-                "app" -> AppItem(app, json.optString("label"), x, y)
+                "app" -> AppItem(app(), json.optString("label"), x, y)
+                "shortcut" -> ShortcutItem(
+                    ShortcutId(PackageId(json.getString("package"), profile), json.getString("id")),
+                    json.optString("label"), x, y,
+                )
                 "widget" -> WidgetItem(
-                    app, json.optInt("widgetId"), x, y,
+                    app(), json.optInt("widgetId"), x, y,
                     json.optInt("w", 1).coerceIn(1, COLUMNS.last), json.optInt("h", 1).coerceIn(1, ROWS.last),
                 )
                 else -> null

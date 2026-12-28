@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
@@ -72,7 +73,7 @@ class MainActivity : Activity(), HomeScreen.Host {
 
     private val reloadTask = Runnable {
         loader.execute {
-            val loaded = repository.load()
+            val loaded = repository.load().withPinned(shortcuts.pinned())
             val startApps = if (store.isNew) startApps(this, loaded) else emptyList()
             main.post {
                 if (isDestroyed) return@post
@@ -92,6 +93,10 @@ class MainActivity : Activity(), HomeScreen.Host {
 
         override fun onPackageAdded(packageName: String, user: UserHandle) = reload()
         override fun onPackageChanged(packageName: String, user: UserHandle) = reload()
+        override fun onShortcutsChanged(packageName: String, changed: MutableList<ShortcutInfo>, user: UserHandle) {
+            val app = PackageId(packageName, repository.profileOf(user))
+            if (homeScreen.config.shortcuts.any { it.app == app }) refreshShortcuts()
+        }
         override fun onPackagesAvailable(names: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
         override fun onPackagesUnavailable(names: Array<out String>, user: UserHandle, replacing: Boolean) = reload()
     }
@@ -378,6 +383,15 @@ class MainActivity : Activity(), HomeScreen.Host {
         else finish.run()
     }
 
+    override fun refreshShortcuts() = loader.execute {
+        val pinned = shortcuts.pinned()
+        main.post {
+            if (isDestroyed) return@post
+            appList = appList?.withPinned(pinned)
+            homeScreen.render()
+        }
+    }
+
     private fun inputMethods() = getSystemService(InputMethodManager::class.java)
 
     private fun reload() {
@@ -407,10 +421,12 @@ class MainActivity : Activity(), HomeScreen.Host {
         launcherApps.startMainActivity(app.component, app.user, null, null)
     }
 
-    private fun start(app: AppEntry, action: () -> Unit) {
+    override fun launch(shortcut: PinnedShortcut) = start(null) { shortcuts.start(shortcut.info) }
+
+    private fun start(app: AppEntry?, action: () -> Unit) {
         try {
             action()
-            recentApps.add(app.key)
+            app?.let { recentApps.add(it.key) }
         } catch (_: RuntimeException) {
             // The app or profile may be gone, or blocked by the administrator.
             toast(R.string.launch_failed)
