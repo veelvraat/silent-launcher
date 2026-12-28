@@ -40,8 +40,15 @@
         <activity
             android:name=".SettingsActivity"
             android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize"
-            android:exported="false"
-            android:theme="@style/Theme.Screen" />
+            android:exported="true"
+            android:label="@string/settings"
+            android:theme="@style/Theme.Screen">
+            <!-- A link from the app's page in the system settings. -->
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity android:name=".NotificationAppsActivity" android:exported="false" android:theme="@style/Theme.Screen" />
         <activity
             android:name=".NotificationDetailsActivity"

@@ -844,6 +844,14 @@ class HomeScreenTest : LauncherTest() {
         assertFalse(isHidden())
     }
 
+    @Test fun systemSettingsLinkToOurs() {
+        val intent = Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(context.packageName)
+        val found = context.packageManager.queryIntentActivities(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            .single().activityInfo
+        assertEquals(SettingsActivity::class.java.name, found.name)
+        assertTrue("the system must be able to start it", found.exported)
+    }
+
     @Test fun settingsChangeTheHomeScreen() {
         startWith(listOf(app("Mapy", 3, 5)))
         controller.pause().stop()
