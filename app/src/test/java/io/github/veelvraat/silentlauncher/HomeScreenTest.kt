@@ -534,6 +534,46 @@ class HomeScreenTest : LauncherTest() {
         assertEquals(0, AppWidgetHost(context, 1).appWidgetIds.size)
     }
 
+    private fun installed(app: String, user: UserHandle = personal, reason: Int = android.content.pm.PackageManager.INSTALL_REASON_USER) {
+        val session = org.mockito.Mockito.mock(android.content.pm.PackageInstaller.SessionInfo::class.java)
+        org.mockito.Mockito.`when`(session.appPackageName).thenReturn(app)
+        org.mockito.Mockito.`when`(session.installReason).thenReturn(reason)
+        val news = Intent(android.content.pm.PackageInstaller.ACTION_SESSION_COMMITTED).setPackage(context.packageName)
+            .putExtra(android.content.pm.PackageInstaller.EXTRA_SESSION, session).putExtra(Intent.EXTRA_USER, user)
+        assertEquals(1, context.packageManager.queryBroadcastReceivers(news, 0).size)
+        NewAppReceiver().onReceive(context, news)
+        idle()
+    }
+
+    @Test fun newAppsAreAddedOnlyWhenWanted() {
+        addWorkProfile()
+        startWith(listOf(app("Mapy", 0, 0)))
+        fun icons() = config.pages.flatMap { it.items }
+        installed("app.radio")
+        assertEquals("off by default", 1, icons().size)
+
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        controller.pause().stop()
+        settings.get().findViewById<Switch>(R.id.new_apps).performClick()
+        installed("app.radio")
+        settings.pause().stop().destroy()
+        controller.restart().start().resume()
+        idle()
+        assertEquals(listOf(app("Mapy", 0, 0), app("Radio", 1, 0)), icons())
+
+        // At once, when the home screen is visible.
+        installed("app.poczta", work)
+        assertEquals(app("Poczta", 0, 1, WORK), icons().last())
+        assertEquals(3, workspace.current().childCount)
+        installed("app.mapy")
+        installed("app.noicon")
+        installed("app.sklep", reason = android.content.pm.PackageManager.INSTALL_REASON_POLICY)
+        assertEquals("already there, without an icon, or not the user's choice", 3, icons().size)
+        ConfigStore(context).run { save(load().copy(locked = true)) }
+        installed("app.sklep")
+        assertEquals("locked", 3, icons().size)
+    }
+
     @Test fun shortcutIsAddedStartedMovedAndRemoved() {
         val info = addShortcut("Caja", 0)
         startWith(listOf(app("Mapy", 0, 0)))

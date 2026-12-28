@@ -40,6 +40,7 @@
     <string name="reset_layout">Ułóż od nowa na podstawie najbardziej podobnego</string>
     <string name="reset_layout_question">Układ dla tego rozmiaru wyświetlacza zostanie zastąpiony kopią najbardziej podobnego.</string>
     <string name="lock_layout">Zablokuj układ</string>
+    <string name="new_apps">Dodawaj nowo zainstalowane aplikacje do ekranu głównego</string>
     <string name="layout_locked">Układ jest zablokowany. Możesz go odblokować w ustawieniach.</string>
     <string name="icons">Ikony na ekranach</string>
     <string name="show_labels">Pokazuj podpisy</string>

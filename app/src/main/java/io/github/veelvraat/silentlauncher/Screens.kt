@@ -44,12 +44,13 @@ data class ScreenLayout(val screen: Screen?, val config: LauncherConfig)
  * The layouts of all screens the user has changed something on. Any other screen shows a copy of the most
  * similar one, made anew each time, so that a layout seen only once by accident never gets outdated.
  *
- * The number and order of pages are shared, and so are the lock, the notification rules and filters, the times for
- * hiding notifications, the hidden status bar and the swipe down. The configs in [saved] hold only the pages of these; [forScreen] fills in the others.
+ * The number and order of pages are shared, and so is everything in [LauncherConfig] from the lock on.
+ * The configs in [saved] hold only the pages of these; [forScreen] fills in the others.
  */
 data class Layouts(
     val saved: List<ScreenLayout> = emptyList(),
     val locked: Boolean = false,
+    val newApps: Boolean = false,
     val notificationRules: List<NotificationRule> = emptyList(),
     val hideStatusBar: Boolean = false,
     val swipeDown: Boolean = true,
@@ -71,6 +72,7 @@ data class Layouts(
         val own = saved.firstOrNull { it.screen?.matches(screen) == true }?.config
         return (own ?: derived(screen))
             .copy(
+                newApps = newApps,
                 locked = locked, notificationRules = notificationRules, hideStatusBar = hideStatusBar,
                 swipeDown = swipeDown, filters = filters, hideTimes = hideTimes,
             )
@@ -89,6 +91,7 @@ data class Layouts(
     /** Saves the layout of a screen, unless it is still the same as the copy it would show anyway. */
     fun with(screen: Screen, config: LauncherConfig): Layouts {
         val shared = copy(
+            newApps = config.newApps,
             locked = config.locked, notificationRules = config.notificationRules, hideStatusBar = config.hideStatusBar,
             swipeDown = config.swipeDown, filters = config.filters, hideTimes = config.hideTimes,
         )
@@ -99,6 +102,16 @@ data class Layouts(
     fun withPages(screen: Screen, change: (List<Page>) -> List<Page>): Layouts {
         val all = normalized()
         return all.put(screen, all.forScreen(screen)).mapConfigs { it.copy(pages = change(it.pages)) }
+    }
+
+    /** Adds an icon on all screens, except where the app already has one. */
+    fun withNewApp(screen: Screen, item: AppItem): Layouts {
+        val all = normalized()
+        val used = if (all.saved.isEmpty()) all.put(screen, all.forScreen(screen)) else all
+        return used.mapConfigs { config ->
+            val isThere = config.pages.any { page -> page.items.any { it is AppItem && it.packageId == item.packageId } }
+            if (isThere) config else config.add(0, item).first
+        }.padded()
     }
 
     /** The screen goes back to a copy of the most similar one. */
@@ -116,6 +129,7 @@ data class Layouts(
 
     private fun put(screen: Screen, config: LauncherConfig): Layouts {
         val own = config.copy(
+            newApps = false,
             locked = false, notificationRules = emptyList(), hideStatusBar = false, swipeDown = true, filters = emptyList(),
             hideTimes = emptyList(),
         )
@@ -164,7 +178,8 @@ data class Layouts(
         .put("version", VERSION)
         .put(
             "settings",
-            JSONObject().put("locked", locked).put("hideStatusBar", hideStatusBar).put("swipeDown", swipeDown),
+            JSONObject().put("locked", locked).put("newApps", newApps)
+                .put("hideStatusBar", hideStatusBar).put("swipeDown", swipeDown),
         )
         .put("layouts", JSONArray((if (withWidgetIds) this else withoutWidgetIds()).saved.map { (screen, config) ->
             config.toJson().apply {
@@ -200,6 +215,7 @@ data class Layouts(
             return Layouts(
                 saved = saved,
                 locked = json.optJSONObject("settings")?.optBoolean("locked") ?: false,
+                newApps = json.optJSONObject("settings")?.optBoolean("newApps") ?: false,
                 notificationRules = json.optJSONArray("notificationRules")?.objects().orEmpty().map {
                     val app = PackageId(it.getString("package"), it.optString("profile", PERSONAL))
                     NotificationRule(app, it.optString("label", app.name), it.getBoolean("important"))
