@@ -1,5 +1,6 @@
 package io.github.veelvraat.silentlauncher
 
+import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -8,33 +9,38 @@ import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
+/** What the row above the apps shows. Pausing is about the profile of the shown tab. */
+class DrawerTabs(
+    val shown: String = PERSONAL,
+    val hasWork: Boolean = false,
+    val hasPrivate: Boolean = false,
+    val canPause: Boolean = false,
+    val isPaused: Boolean = false,
+)
+
 /** One scrolling grid: recent apps, the tabs row, then all apps. */
 class DrawerAdapter(
     private val columns: Int,
     private val onLaunch: (AppEntry) -> Unit,
     private val onLongPress: (View, AppEntry) -> Unit,
-    private val onTab: (work: Boolean) -> Unit,
-    private val onPauseWork: (paused: Boolean) -> Unit,
+    private val onTab: (String) -> Unit,
+    private val onPause: (tab: String, paused: Boolean) -> Unit,
+    private val onAddPrivateApps: () -> Unit,
+    private val onPrivateSettings: () -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private class Holder(view: View) : RecyclerView.ViewHolder(view)
 
     /** null is the tabs row. */
     private var rows: List<AppEntry?> = emptyList()
-    private var hasWork = false
-    private var workTab = false
-    private var workPaused = false
-    private var canPauseWork = false
+    private var tabs = DrawerTabs()
 
     val spans = object : GridLayoutManager.SpanSizeLookup() {
         override fun getSpanSize(position: Int) = if (rows[position] == null) columns else 1
     }
 
-    fun showAll(recent: List<AppEntry>, apps: List<AppEntry>, hasWork: Boolean, workTab: Boolean, workPaused: Boolean, canPauseWork: Boolean) {
+    fun showAll(recent: List<AppEntry>, apps: List<AppEntry>, tabs: DrawerTabs) {
         rows = recent + null + apps
-        this.hasWork = hasWork
-        this.workTab = workTab
-        this.workPaused = workPaused
-        this.canPauseWork = canPauseWork
+        this.tabs = tabs
         notifyDataSetChanged()
     }
 
@@ -53,31 +59,42 @@ class DrawerAdapter(
         val view = holder.itemView
         val app = rows[position]
         if (app == null) {
-            bindTab(view.findViewById(R.id.tab_personal), work = false)
-            bindTab(view.findViewById(R.id.tab_work), work = true)
-            view.findViewById<TextView>(R.id.pause_work).apply {
-                visibility = if (workTab && canPauseWork) View.VISIBLE else View.GONE
-                setText(if (workPaused) R.string.work_resume else R.string.work_pause)
-                setOnClickListener { onPauseWork(!workPaused) }
-            }
+            bindTabs(view)
             return
         }
         view.findViewById<ImageView>(R.id.icon).setImageDrawable(app.icon)
         view.findViewById<TextView>(R.id.label).text = app.label
         view.alpha = if (app.isPaused) PAUSED_ALPHA else 1f
-        view.contentDescription = listOfNotNull(
-            app.label,
-            if (app.isWork) view.context.getString(R.string.tab_work) else null,
-            if (app.isPaused) view.context.getString(R.string.app_paused) else null,
-        ).joinToString()
+        view.contentDescription = app.description(view.context).joinToString()
         view.setOnClickListener { onLaunch(app) }
         view.setOnLongClickListener { onLongPress(view, app); true }
     }
 
-    private fun bindTab(tab: View, work: Boolean) {
-        tab.visibility = if (hasWork || !work) View.VISIBLE else View.GONE
-        tab.isSelected = work == workTab
-        tab.setOnClickListener { onTab(work) }
+    private fun bindTabs(row: View) {
+        fun bind(id: Int, tab: String, isThere: Boolean) = row.findViewById<View>(id).run {
+            visibility = if (isThere) View.VISIBLE else View.GONE
+            isSelected = tab == tabs.shown
+            setOnClickListener { onTab(tab) }
+        }
+        bind(R.id.tab_personal, PERSONAL, true)
+        bind(R.id.tab_work, WORK, tabs.hasWork)
+        bind(R.id.tab_private, PRIVATE, tabs.hasPrivate)
+        val isPrivate = tabs.shown == PRIVATE
+        row.findViewById<TextView>(R.id.pause).apply {
+            visibility = if (tabs.canPause) View.VISIBLE else View.GONE
+            setText(
+                if (isPrivate) if (tabs.isPaused) R.string.private_unlock else R.string.private_lock
+                else if (tabs.isPaused) R.string.work_resume else R.string.work_pause
+            )
+            setOnClickListener { onPause(tabs.shown, !tabs.isPaused) }
+        }
+        row.findViewById<View>(R.id.private_actions).visibility = if (isPrivate && !tabs.isPaused) View.VISIBLE else View.GONE
+        row.findViewById<View>(R.id.private_add).setOnClickListener { onAddPrivateApps() }
+        row.findViewById<View>(R.id.private_settings).run {
+            // Android 15 has no way to open them from here.
+            visibility = if (Build.VERSION.SDK_INT >= 36) View.VISIBLE else View.GONE
+            setOnClickListener { onPrivateSettings() }
+        }
     }
 }
 

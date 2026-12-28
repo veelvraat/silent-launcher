@@ -54,6 +54,8 @@ class WidgetPickerActivity : Activity() {
         val collator = Collator.getInstance()
         return repository.profiles.flatMap { user ->
             val profile = repository.profileOf(user)
+            // Pages can always be seen.
+            if (profile == PRIVATE) return@flatMap emptyList()
             manager.getInstalledProvidersForProfile(user).map { info ->
                 Entry(info, info.loadLabel(packageManager), appName(info.provider.packageName), profile)
             }

@@ -163,7 +163,7 @@ class MainActivityTest : LauncherTest() {
             .addHeldRole(android.app.role.RoleManager.ROLE_HOME)
         start()
         swipe(1200f, 700f)
-        fun switch() = list.findViewById<TextView>(R.id.pause_work)
+        fun switch() = list.findViewById<TextView>(R.id.pause)
         fun settle() = repeat(20) { Thread.sleep(20); idle() }
         assertEquals("only on the work tab", View.GONE, switch().visibility)
         list.findViewById<View>(R.id.tab_work).performClick()
@@ -189,7 +189,82 @@ class MainActivityTest : LauncherTest() {
         swipe(1200f, 700f)
         list.findViewById<View>(R.id.tab_work).performClick()
         idle()
-        assertEquals(View.GONE, list.findViewById<View>(R.id.pause_work).visibility)
+        assertEquals(View.GONE, list.findViewById<View>(R.id.pause).visibility)
+    }
+
+    private val hidden = android.os.UserHandle.getUserHandleForUid(11 * 100_000)
+
+    private fun addPrivateSpace() {
+        @Suppress("DEPRECATION")
+        shadowOf(context.getSystemService(android.os.UserManager::class.java)).addProfile(personal.hashCode(), hidden.hashCode(), "Private", 0x20) // Robolectric pauses only managed ones.
+        launcherApps.privateUser = hidden
+        addApp("Sekret", hidden)
+    }
+
+    private fun settle() = repeat(20) { Thread.sleep(20); idle() }
+
+    @Test @Config(sdk = [36]) fun privateSpaceIsUnlockedUsedAndLocked() {
+        addPrivateSpace()
+        addWorkProfile()
+        val users = context.getSystemService(android.os.UserManager::class.java)
+        users.requestQuietModeEnabled(true, hidden)
+        start()
+        fun find(text: String): List<String> { search.setText(text); idle(); return rows().also { search.setText(""); idle() } }
+        swipe(1200f, 700f)
+        assertEquals("locked", emptyList<String>(), find("sekret"))
+        list.findViewById<View>(R.id.tab_private).performClick()
+        idle()
+        assertEquals(listOf("|"), rows())
+        assertEquals("Obszar prywatny jest zablokowany. Odblokuj", list.findViewById<TextView>(R.id.pause).text.toString())
+        assertEquals(View.GONE, list.findViewById<View>(R.id.private_actions).visibility)
+        screenshot("private-locked")
+        list.findViewById<View>(R.id.pause).performClick()
+        settle()
+        assertFalse(users.isQuietModeEnabled(hidden))
+        assertEquals(listOf("|", "Sekret, Obszar prywatny"), rows())
+        assertEquals(View.VISIBLE, list.findViewById<View>(R.id.private_actions).visibility)
+        screenshot("private-open")
+        tap(1)
+        assertEquals(hidden, launcherApps.started.last().second)
+        assertEquals("not among the recent ones", listOf("|", "Sekret, Obszar prywatny"), rows())
+        assertEquals(listOf("Sekret, Obszar prywatny"), find("sekret"))
+        list.findViewById<View>(R.id.tab_personal).performClick()
+        idle()
+        assertFalse(rows().any { "Sekret" in it })
+        list.findViewById<View>(R.id.tab_private).performClick()
+        idle()
+        list.findViewById<View>(R.id.pause).performClick()
+        settle()
+        assertTrue(users.isQuietModeEnabled(hidden))
+        assertEquals(listOf("|"), rows())
+    }
+
+    @Test @Config(sdk = [36]) fun hiddenPrivateSpaceIsFoundOnlyByItsName() {
+        addPrivateSpace()
+        launcherApps.hidesPrivateSpace = true
+        context.getSystemService(android.os.UserManager::class.java).requestQuietModeEnabled(true, hidden)
+        start()
+        swipe(1200f, 700f)
+        assertEquals(View.GONE, list.findViewById<View>(R.id.tab_private).visibility)
+        search.setText("obszar")
+        idle()
+        assertEquals(emptyList<String>(), rows())
+        search.setText("Obszar prywatny")
+        idle()
+        assertEquals(listOf("|"), rows())
+        assertEquals(View.VISIBLE, list.findViewById<View>(R.id.tab_private).visibility)
+        list.findViewById<View>(R.id.tab_personal).performClick()
+        idle()
+        assertEquals("", search.text.toString())
+        assertEquals(View.GONE, list.findViewById<View>(R.id.tab_private).visibility)
+        assertTrue("Mapy" in rows())
+    }
+
+    @Test @Config(sdk = [36]) fun archivedAppIsNamedForScreenReaders() {
+        val apps = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        apps.getActivityList(null, personal).first { it.label == "Banan" }.applicationInfo.isArchived = true
+        start()
+        assertTrue("Banan, zarchiwizowana" in rows())
     }
 
     @Test @Config(qualifiers = "de-w411dp-h891dp-xhdpi")

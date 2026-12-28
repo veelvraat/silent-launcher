@@ -34,6 +34,11 @@ class PinActivity : Activity() {
 
         val shortcut = request.shortcutInfo
         val widget = request.getAppWidgetProviderInfo(this)
+        val user = shortcut?.userHandle ?: widget?.profile
+        if (user != null && AppRepository(this).profileOf(user) == PRIVATE) {
+            toast(R.string.private_only_in_list)
+            return finish()
+        }
         when {
             shortcut != null -> {
                 val label = shortcut.shortLabel?.toString().orEmpty()

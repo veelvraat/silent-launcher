@@ -6,6 +6,9 @@
     <!-- To uninstall an app from the app list. Granted without asking; the system confirms each time. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- To show the private space of Android 15 and newer, when this is the default launcher. Granted without asking. -->
+    <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
+
     <!-- Enough to list launchable apps; QUERY_ALL_PACKAGES would need Google Play approval. -->
     <queries>
         <intent>

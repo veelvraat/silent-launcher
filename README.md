@@ -13,6 +13,9 @@ Home screens:
 - The Home button or the system swipe up always returns to the first page.
 - The Work tab has a switch that pauses all work apps, when this is the default launcher (Android 9 and newer).
   Icons of paused apps are grey everywhere.
+- On Android 15 and newer, a tab with a padlock opens the private space, when this is the default launcher. It unlocks and
+  locks it, and its apps are never among the recent ones and cannot be put on a page. If Android is set to hide the
+  locked private space, search for "private space" (Android 16 and newer). Archived apps keep their icons; opening one downloads it again.
 - Hold an app in the drawer for its shortcuts, such as a new message, and to uninstall it, or keep holding and drag it to
   put it on a page. Hold an icon on a page for the same shortcuts. Android shows them only to the default launcher. Drag icons and widgets to move them;
   hold them at the edge of the screen to change the page, or drop them at the top to remove them.

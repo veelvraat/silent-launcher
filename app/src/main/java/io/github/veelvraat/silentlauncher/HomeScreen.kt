@@ -194,12 +194,9 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         val app = host.appList?.byId?.get(item.app) ?: return
         val count = badges[item.app.packageId] ?: 0
         view.findViewById<BadgedIconView>(R.id.icon).badge = count
-        view.contentDescription = listOfNotNull(
-            app.label,
-            if (app.isWork) activity.getString(R.string.tab_work) else null,
-            if (app.isPaused) activity.getString(R.string.app_paused) else null,
+        view.contentDescription = (app.description(activity) + listOfNotNull(
             if (count > 0) activity.resources.getQuantityString(R.plurals.notification_count, count, count) else null,
-        ).joinToString()
+        )).joinToString()
     }
 
     private fun showIndicator() = indicator.show(config.pages.size, workspace.currentPage)

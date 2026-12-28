@@ -211,4 +211,7 @@ data class LauncherConfig(
 const val PERSONAL = "personal"
 const val WORK = "work"
 
+/** Android's private space, which stays out of sight while it is locked. */
+const val PRIVATE = "private"
+
 fun JSONArray.objects() = (0 until length()).map(::getJSONObject)
