@@ -629,6 +629,14 @@ class HomeScreenTest : LauncherTest() {
         assertTrue(Robolectric.buildActivity(PinActivity::class.java).setup().get().isFinishing)
     }
 
+    @Test @Config(sdk = [36]) fun shortcutFromThePrivateSpaceIsNotAdded() {
+        addWorkProfile()
+        launcherApps.privateUser = work
+        startWith(emptyList())
+        assertTrue(ask(addShortcut("Bank", 0, user = work)).isFinishing)
+        assertEquals(emptyList<HomeItem>(), config.pages[0].items)
+    }
+
     @Test fun shortcutFromTheWorkProfileIsKeptApart() {
         addWorkProfile()
         val info = addShortcut("Caja", 0, user = work)

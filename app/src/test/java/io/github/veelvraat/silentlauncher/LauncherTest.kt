@@ -92,9 +92,17 @@ class FakeLauncherApps : ShadowLauncherApps() {
         started += component to user
     }
 
+    var privateUser: UserHandle? = null
+    var hidesPrivateSpace = false
+
     @Implementation(minSdk = 35)
     fun getLauncherUserInfo(user: UserHandle): LauncherUserInfo = mock(LauncherUserInfo::class.java).also {
-        `when`(it.userType).thenReturn(UserManager.USER_TYPE_PROFILE_MANAGED)
+        `when`(it.userType).thenReturn(
+            if (user == privateUser) UserManager.USER_TYPE_PROFILE_PRIVATE else UserManager.USER_TYPE_PROFILE_MANAGED
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 36) `when`(it.userConfig).thenReturn(
+            Bundle().apply { putBoolean(LauncherUserInfo.PRIVATE_SPACE_ENTRYPOINT_HIDDEN, hidesPrivateSpace) }
+        )
     }
 }
 

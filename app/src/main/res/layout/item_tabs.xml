@@ -7,8 +7,20 @@
         <TextView android:id="@+id/tab_personal" style="@style/Tab" android:text="@string/tab_personal" />
         <Space android:layout_width="8dp" android:layout_height="match_parent" />
         <TextView android:id="@+id/tab_work" style="@style/Tab" android:text="@string/tab_work" />
+        <ImageView android:id="@+id/tab_private" android:layout_width="56dp" android:layout_height="match_parent"
+            android:layout_marginStart="8dp" android:background="@drawable/pill"
+            android:contentDescription="@string/private_space" android:scaleType="center" android:src="@drawable/ic_lock" />
     </LinearLayout>
-    <TextView android:id="@+id/pause_work" android:layout_width="match_parent" android:layout_height="48dp"
+    <TextView android:id="@+id/pause" android:layout_width="match_parent" android:layout_height="48dp"
         android:background="?android:attr/selectableItemBackground" android:gravity="center"
         android:textColor="@color/hint" android:textSize="15sp" android:visibility="gone" />
+    <LinearLayout android:id="@+id/private_actions" android:layout_width="match_parent" android:layout_height="48dp"
+        android:orientation="horizontal" android:visibility="gone">
+        <TextView android:id="@+id/private_add" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:background="?android:attr/selectableItemBackground" android:gravity="center"
+            android:text="@string/private_add" android:textColor="@color/hint" android:textSize="15sp" />
+        <TextView android:id="@+id/private_settings" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:background="?android:attr/selectableItemBackground" android:gravity="center"
+            android:text="@string/private_settings" android:textColor="@color/hint" android:textSize="15sp" />
+    </LinearLayout>
 </LinearLayout>

@@ -11,6 +11,13 @@
     <string name="work_resume">Work apps are paused. Turn on</string>
     <string name="work_pause_failed">Android does not allow this now</string>
     <string name="app_paused">paused</string>
+    <string name="private_space">Private space</string>
+    <string name="private_lock">Lock the private space</string>
+    <string name="private_unlock">The private space is locked. Unlock</string>
+    <string name="private_add">Add apps</string>
+    <string name="private_settings">Private space settings</string>
+    <string name="private_only_in_list">Apps from the private space stay in the app list</string>
+    <string name="app_archived">archived</string>
     <string name="empty">No apps</string>
     <string name="launch_failed">Could not open the app</string>
     <string name="page_position">Page %1$d of %2$d</string>

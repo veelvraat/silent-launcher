@@ -10,6 +10,13 @@
     <string name="work_resume">Aplikacje służbowe są wstrzymane. Włącz</string>
     <string name="work_pause_failed">Android teraz na to nie pozwala</string>
     <string name="app_paused">wstrzymana</string>
+    <string name="private_space">Obszar prywatny</string>
+    <string name="private_lock">Zablokuj obszar prywatny</string>
+    <string name="private_unlock">Obszar prywatny jest zablokowany. Odblokuj</string>
+    <string name="private_add">Dodaj aplikacje</string>
+    <string name="private_settings">Ustawienia obszaru</string>
+    <string name="private_only_in_list">Aplikacje z obszaru prywatnego zostają na liście aplikacji</string>
+    <string name="app_archived">zarchiwizowana</string>
     <string name="empty">Brak aplikacji</string>
     <string name="launch_failed">Nie udało się uruchomić aplikacji</string>
     <string name="page_position">Ekran %1$d z %2$d</string>

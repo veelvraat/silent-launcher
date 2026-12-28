@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.IntentSender
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.content.res.Configuration
@@ -56,7 +57,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         private set
     private var results: List<AppEntry> = emptyList()
     private var columns = 4
-    private var workTab = false
+    private var tab = PERSONAL
     private var drawerOpen = false
     private var appMenu: PopupMenu? = null
 
@@ -129,7 +130,15 @@ class MainActivity : Activity(), HomeScreen.Host {
         list = findViewById(R.id.list)
 
         columns = drawerColumns(resources.configuration)
-        adapter = DrawerAdapter(columns, ::launch, ::holdInDrawer, { work -> workTab = work; render() }, ::pauseWork)
+        adapter = DrawerAdapter(
+            columns, ::launch, ::holdInDrawer, ::showTab, ::pause,
+            onAddPrivateApps = {
+                openForPrivateSpace { if (Build.VERSION.SDK_INT >= 35) launcherApps.getAppMarketActivityIntent(null, it) else null }
+            },
+            onPrivateSettings = {
+                openForPrivateSpace { if (Build.VERSION.SDK_INT >= 36) launcherApps.privateSpaceSettingsIntent else null }
+            },
+        )
         list.adapter = adapter
         list.layoutManager = GridLayoutManager(this, columns).apply { spanSizeLookup = adapter.spans }
 
@@ -164,6 +173,12 @@ class MainActivity : Activity(), HomeScreen.Host {
             addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED)
             addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
             addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+            if (Build.VERSION.SDK_INT >= 35) {
+                addAction(Intent.ACTION_PROFILE_ADDED)
+                addAction(Intent.ACTION_PROFILE_REMOVED)
+                addAction(Intent.ACTION_PROFILE_AVAILABLE)
+                addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
+            }
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(profileReceiver, filter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(profileReceiver, filter)
@@ -173,6 +188,8 @@ class MainActivity : Activity(), HomeScreen.Host {
     override fun onStart() {
         super.onStart()
         homeScreen.onStart()
+        // It can be seen only after this becomes the default launcher.
+        if (appList?.let { (it.privateSpace == null) != (repository.privateSpace() == null) } == true) reload()
         // The settings screen may have changed it.
         window.hideStatusBar(homeScreen.config.hideStatusBar)
         if (homeScreen.config.themedIcons != themedIcons) reload()
@@ -328,9 +345,9 @@ class MainActivity : Activity(), HomeScreen.Host {
             if (event.actionMasked != MotionEvent.ACTION_MOVE) return@captureGesture
             if (hypot(event.x - startX, event.y - startY) <= slop) return@captureGesture
             menu.dismiss()
-            if (homeScreen.config.locked) {
+            if (homeScreen.config.locked || app.profile == PRIVATE) {
                 gestureHandler = {}
-                toast(R.string.layout_locked)
+                toast(if (app.profile == PRIVATE) R.string.private_only_in_list else R.string.layout_locked)
             } else {
                 closeDrawer()
                 homeScreen.startDragNew(app, event.x, event.y)
@@ -352,14 +369,26 @@ class MainActivity : Activity(), HomeScreen.Host {
     }
 
     /** The list loads again when the system reports the change. */
-    private fun pauseWork(paused: Boolean) {
+    private fun pause(profile: String, paused: Boolean) {
         if (Build.VERSION.SDK_INT < 28) return
-        loader.execute {
+        load {
             try {
-                repository.pauseWork(paused)
+                repository.pause(profile, paused)
             } catch (_: SecurityException) {
                 main.post { toast(R.string.work_pause_failed) }
             }
+        }
+    }
+
+    /** The store or the system settings, inside the private space. */
+    private fun openForPrivateSpace(screen: (UserHandle) -> IntentSender?) {
+        try {
+            val sender = repository.userFor(PRIVATE)?.let(screen) ?: return toast(R.string.launch_failed)
+            startIntentSender(sender, null, 0, 0, 0)
+        } catch (_: IntentSender.SendIntentException) {
+            toast(R.string.launch_failed)
+        } catch (_: RuntimeException) {
+            toast(R.string.launch_failed)
         }
     }
 
@@ -400,7 +429,7 @@ class MainActivity : Activity(), HomeScreen.Host {
             drawer.visibility = View.INVISIBLE
             search.setText("")
             search.clearFocus()
-            workTab = false
+            tab = PERSONAL
         }
         drawer.animate().cancel()
         if (animate) drawer.animate().translationY(drawer.height / 3f).alpha(0f).setDuration(150).withEndAction(finish).start()
@@ -424,24 +453,41 @@ class MainActivity : Activity(), HomeScreen.Host {
         main.postDelayed(reloadTask, if (appList == null) 0 else 200)
     }
 
+    private fun showTab(chosen: String) {
+        tab = chosen
+        if (search.text.isNotEmpty()) search.setText("") else render()
+    }
+
     private fun render() {
         val data = appList ?: return
         val query = search.text.toString()
-        if (query.isBlank()) {
+        // As in other launchers, this is how to get to it when it is hidden.
+        val findsPrivate = data.privateSpace != null && normalize(query).trim() == normalize(getString(R.string.private_space))
+        if (query.isBlank() || findsPrivate) {
             val byKey = data.apps.associateBy { it.key }
             val recent = recentApps.keys().mapNotNull(byKey::get).take(2 * columns)
-            val showWork = workTab && data.hasWorkProfile
+            val hasPrivate = findsPrivate || data.privateSpace?.isHidden == false
+            val shown = when {
+                findsPrivate || tab == PRIVATE && hasPrivate -> PRIVATE
+                tab == WORK && data.hasWorkProfile -> WORK
+                else -> PERSONAL
+            }
             results = emptyList()
             adapter.showAll(
-                recent, data.apps.filter { it.isWork == showWork }, data.hasWorkProfile, showWork,
-                data.isWorkPaused, canPauseWork = showWork && Build.VERSION.SDK_INT >= 28 && isDefaultLauncher(),
+                if (findsPrivate) emptyList() else recent,
+                data.apps.filter { it.tab == shown },
+                DrawerTabs(
+                    shown, data.hasWorkProfile, hasPrivate,
+                    canPause = shown == PRIVATE || shown == WORK && Build.VERSION.SDK_INT >= 28 && isDefaultLauncher(),
+                    isPaused = if (shown == PRIVATE) data.privateSpace?.isLocked == true else data.isWorkPaused,
+                ),
             )
         } else {
             results = filterByName(data.apps, query) { it.searchName }
             adapter.showResults(results)
         }
         findViewById<View>(R.id.empty).visibility =
-            if (query.isNotBlank() && results.isEmpty()) View.VISIBLE else View.GONE
+            if (query.isNotBlank() && !findsPrivate && results.isEmpty()) View.VISIBLE else View.GONE
     }
 
     override fun launch(app: AppEntry) = start(app) {
@@ -453,7 +499,8 @@ class MainActivity : Activity(), HomeScreen.Host {
     private fun start(app: AppEntry?, action: () -> Unit) {
         try {
             action()
-            app?.let { recentApps.add(it.key) }
+            // The recent apps are also visible while the private space is locked.
+            if (app != null && app.profile != PRIVATE) recentApps.add(app.key)
         } catch (_: RuntimeException) {
             // The app or profile may be gone, or blocked by the administrator.
             toast(R.string.launch_failed)
