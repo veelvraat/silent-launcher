@@ -76,6 +76,8 @@ data class LauncherConfig(
     /** Times picked last for hiding a notification, the newest first. */
     val hideTimes: List<LocalTime> = emptyList(),
     val filters: List<NotificationFilter> = emptyList(),
+    /** Icons in the colors of the wallpaper, for apps that have them. */
+    val themedIcons: Boolean = false,
 ) {
     val widgets get() = pages.flatMap { it.items }.filterIsInstance<WidgetItem>()
     val shortcuts get() = pages.flatMap { it.items }.filterIsInstance<ShortcutItem>().map { it.shortcut }

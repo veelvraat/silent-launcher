@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -86,6 +87,12 @@ class SettingsActivity : Activity() {
             setOnCheckedChangeListener(null)
             isChecked = config.showLabels
             setOnCheckedChangeListener { _, checked -> save(config.copy(showLabels = checked)) }
+        }
+        findViewById<Switch>(R.id.themed_icons).apply {
+            visibility = if (Build.VERSION.SDK_INT >= 33) View.VISIBLE else View.GONE
+            setOnCheckedChangeListener(null)
+            isChecked = config.themedIcons
+            setOnCheckedChangeListener { _, checked -> save(config.copy(themedIcons = checked)) }
         }
         findViewById<Switch>(R.id.lock_layout).apply {
             setOnCheckedChangeListener(null)

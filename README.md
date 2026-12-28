@@ -34,6 +34,7 @@ Home screens:
   when it is unfolded, and again when it is turned. A new screen shows a copy of the most similar one until you
   change something on it. The number and order of pages, the lock, the hidden status bar, the swipe down, the marked apps and the filters are the same everywhere.
 - The settings lock the layout, change the grid, icon labels and icon size, hide the status bar,
+  show icons in the colors of the wallpaper (Android 13 and newer; apps without such an icon keep their own),
   and export or import everything as JSON. The launcher's app info screen has a link to them, too.
 
 No network access. The only permission to allow is the optional notification access, and notifications

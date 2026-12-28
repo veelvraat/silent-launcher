@@ -44,6 +44,7 @@
     <string name="icons">Ikony na ekranach</string>
     <string name="show_labels">Pokazuj podpisy</string>
     <string name="icon_size">Rozmiar ikon</string>
+    <string name="themed_icons">Ikony w kolorach tapety, jeśli aplikacja je ma</string>
     <string name="notifications">Powiadomienia</string>
     <string name="no_notifications">Brak powiadomień</string>
     <string name="swipe_down">Przeciągnięcie w dół otwiera powiadomienia systemu</string>

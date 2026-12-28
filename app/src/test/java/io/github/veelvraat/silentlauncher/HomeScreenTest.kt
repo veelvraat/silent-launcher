@@ -945,6 +945,38 @@ class HomeScreenTest : LauncherTest() {
         assertEquals(104, icon.findViewById<View>(R.id.icon).width) // 52 dp at 2x.
     }
 
+    @Test fun iconsTakeTheColorsOfTheWallpaper() {
+        val apps = context.getSystemService(android.content.pm.LauncherApps::class.java).getActivityList(null, personal)
+        fun info(name: String) = apps.first { it.label == name }
+        fun plain(color: Int) = android.graphics.drawable.ColorDrawable(color)
+        startWith(listOf(app("Mapy", 0, 0), app("Radio", 1, 0), app("Sklep", 2, 0)))
+        controller.pause().stop()
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val switch = settings.get().findViewById<Switch>(R.id.themed_icons)
+        if (Build.VERSION.SDK_INT < 33) return assertEquals(View.GONE, switch.visibility)
+        val picture = plain(1)
+        `when`(info("Mapy").getIcon(org.mockito.ArgumentMatchers.anyInt()))
+            .thenReturn(android.graphics.drawable.AdaptiveIconDrawable(plain(2), plain(3), picture))
+        `when`(info("Radio").getIcon(org.mockito.ArgumentMatchers.anyInt()))
+            .thenReturn(android.graphics.drawable.AdaptiveIconDrawable(plain(2), plain(3)))
+        fun back(at: Int): Int? {
+            val icon = workspace.current().getChildAt(at).findViewById<android.widget.ImageView>(R.id.icon).drawable
+            return ((icon as? android.graphics.drawable.AdaptiveIconDrawable)?.background as? android.graphics.drawable.ColorDrawable)?.color
+        }
+        fun reopen() {
+            controller.restart().start().resume()
+            repeat(20) { Thread.sleep(10); idle() }
+        }
+        switch.performClick()
+        reopen()
+        screenshot("themed")
+        assertEquals("only the one with a picture", listOf(context.getColor(android.R.color.system_accent1_100), null, null), (0..2).map(::back))
+        controller.pause().stop()
+        switch.performClick()
+        reopen()
+        assertEquals(null, back(0))
+    }
+
     @Test fun exportAndImportThroughFiles() {
         val before = LauncherConfig(5, 5, false, 40, listOf(Page(listOf(app("Mapy", 4, 4))), Page()))
         store.save(before)

@@ -80,7 +80,7 @@ class LayoutTest {
             listOf(Page(listOf(app("a", 1, 2, WORK), widget(0, 3, 3, 2))), Page(), Page(listOf(app("Żółw", 0, 0)))),
             notificationRules = listOf(NotificationRule(PackageId("app.a", WORK), "A", true), NotificationRule(PackageId("b", PERSONAL), "B", false)),
         )
-        val layouts = Layouts().with(phone, config).with(unfolded, config.copy(columns = 9, locked = true, hideStatusBar = true, swipeDown = false, filters = filters, hideTimes = hideTimes))
+        val layouts = Layouts().with(phone, config).with(unfolded, config.copy(columns = 9, locked = true, hideStatusBar = true, swipeDown = false, filters = filters, hideTimes = hideTimes, themedIcons = true))
         assertEquals(layouts, Layouts.fromJson(layouts.toJson(withWidgetIds = true)))
         val imported = Layouts.fromJson(layouts.toJson(withWidgetIds = false))
         assertEquals("not connected, but still the same widget", listOf(-1, -1), imported.widgets.map { it.widgetId })

@@ -29,6 +29,7 @@
             <SeekBar android:id="@+id/icon_size" style="@style/SettingBar" />
             <TextView android:id="@+id/icon_size_value" style="@style/SettingValue" />
         </LinearLayout>
+        <Switch android:id="@+id/themed_icons" style="@style/SettingRow" android:text="@string/themed_icons" />
 
         <TextView style="@style/SettingHeader" android:text="@string/notifications" />
         <Switch android:id="@+id/swipe_down" style="@style/SettingRow" android:text="@string/swipe_down" />
