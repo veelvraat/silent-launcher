@@ -69,6 +69,8 @@ data class LauncherConfig(
     val pages: List<Page> = listOf(Page()),
     /** Pages cannot be edited, only used. */
     val locked: Boolean = false, // This and everything below is the same on all screens.
+    /** Apps that the user installs get an icon on a page. */
+    val newApps: Boolean = false,
     val notificationRules: List<NotificationRule> = emptyList(),
     val hideStatusBar: Boolean = false,
     /** Swiping down on the home screen opens the system notifications. */

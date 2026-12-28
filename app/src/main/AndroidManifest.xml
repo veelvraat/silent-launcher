@@ -70,6 +70,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Only the system can send this to it. -->
+        <receiver android:name=".NewAppReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.content.pm.action.SESSION_COMMITTED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Works only after the user allows notification access in the system settings. -->
         <service
             android:name=".NotificationListener"

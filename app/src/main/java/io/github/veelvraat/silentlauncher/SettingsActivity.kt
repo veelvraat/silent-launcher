@@ -95,6 +95,11 @@ class SettingsActivity : Activity() {
                 enableGrid()
             }
         }
+        findViewById<Switch>(R.id.new_apps).apply {
+            setOnCheckedChangeListener(null)
+            isChecked = config.newApps
+            setOnCheckedChangeListener { _, checked -> save(config.copy(newApps = checked)) }
+        }
         findViewById<Switch>(R.id.swipe_down).apply {
             setOnCheckedChangeListener(null)
             isChecked = config.swipeDown

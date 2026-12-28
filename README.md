@@ -33,6 +33,8 @@ Home screens:
 - Every screen size and orientation has its own grid, icons and widgets, so a foldable can look different
   when it is unfolded, and again when it is turned. A new screen shows a copy of the most similar one until you
   change something on it. The number and order of pages, the lock, the hidden status bar, the swipe down, the marked apps and the filters are the same everywhere.
+- The settings can make the launcher add each app that you install to the first free place, on all screens. This is off by
+  default, and it waits while the layout is locked.
 - The settings lock the layout, change the grid, icon labels and icon size, hide the status bar,
   and export or import everything as JSON. The launcher's app info screen has a link to them, too.
 

@@ -41,6 +41,7 @@
     <string name="reset_layout">Start over from the most similar screen</string>
     <string name="reset_layout_question">The layout of this screen will be replaced with a copy of the most similar one.</string>
     <string name="lock_layout">Lock layout</string>
+    <string name="new_apps">Add newly installed apps to the home screen</string>
     <string name="layout_locked">The layout is locked. You can unlock it in the settings.</string>
     <string name="icons">Icons on pages</string>
     <string name="show_labels">Show labels</string>

@@ -166,6 +166,20 @@ class LayoutTest {
         assertEquals(icons.copy(locked = true, notificationRules = listOf(rule), hideStatusBar = true, swipeDown = false, filters = filters), all.forScreen(phone))
     }
 
+    @Test fun newAppGoesToAllScreensThatDoNotHaveIt() {
+        val first = Layouts(newApps = true).withNewApp(phone, app("n", 0, 0))
+        assertEquals(first, Layouts.fromJson(first.toJson(withWidgetIds = true)))
+        assertTrue(first.forScreen(unfolded).newApps)
+        assertEquals(listOf(app("n", 0, 0)), first.forScreen(phone).pages[0].items)
+        val full = LauncherConfig(3, 2, pages = listOf(Page((0..5).map { app("$it", it % 3, it / 3) })))
+        val all = Layouts().with(phone, full).with(unfolded, LauncherConfig(9, 5, pages = listOf(Page(listOf(app("u", 0, 0))))))
+            .withNewApp(sideways, app("n", 0, 0))
+        assertEquals("a new page, when there is no room", listOf(6, 1), all.forScreen(phone).pages.map { it.items.size })
+        assertEquals(listOf(2, 0), all.forScreen(unfolded).pages.map { it.items.size })
+        assertFalse(all.isSaved(sideways))
+        assertEquals(all, all.withNewApp(phone, app("n", 0, 0)))
+    }
+
     @Test fun pagesAreTheSameOnAllScreens() {
         var all = Layouts().with(phone, icons).with(unfolded, LauncherConfig(9, 5, pages = listOf(Page(), Page(listOf(app("u", 0, 0))))))
         assertEquals(2, all.forScreen(phone).pages.size)
