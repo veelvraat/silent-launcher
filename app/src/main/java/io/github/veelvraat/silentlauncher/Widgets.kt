@@ -11,6 +11,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.UserHandle
 import kotlin.math.ceil
 
 /** Connects widgets to the system: pick, ask for permission, configure, then place. */
@@ -74,12 +75,8 @@ class Widgets(private val activity: Activity, private val home: HomeScreen) {
         val id = host.allocateAppWidgetId()
         pending = Pending(id, provider, page, replaces)
         if (manager.bindAppWidgetIdIfAllowed(id, user, component, null)) return configure()
-        val request = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, component)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, user)
         try {
-            activity.startActivityForResult(request, REQUEST_BIND)
+            activity.startActivityForResult(bindRequest(id, component, user), REQUEST_BIND)
         } catch (_: ActivityNotFoundException) {
             fail()
         }
@@ -152,7 +149,8 @@ class Widgets(private val activity: Activity, private val home: HomeScreen) {
             deleteUnused()
             return
         }
-        val (w, h) = sizeInCells(info)
+        val current = home.workspace.current()
+        val (w, h) = sizeInCells(info, current.cellWidth, current.cellHeight)
         val item = WidgetItem(p.provider, p.id, 0, 0, w, h)
         val (config, page) = home.config.add(p.page.coerceIn(home.config.pages.indices), item)
         home.update { config }
@@ -163,19 +161,25 @@ class Widgets(private val activity: Activity, private val home: HomeScreen) {
         }
     }
 
-    private fun sizeInCells(info: AppWidgetProviderInfo): Pair<Int, Int> {
-        if (Build.VERSION.SDK_INT >= 31 && info.targetCellWidth > 0 && info.targetCellHeight > 0) {
-            return info.targetCellWidth to info.targetCellHeight
-        }
-        val page = home.workspace.current()
-        fun cells(size: Int, cell: Float) = if (cell > 0) ceil(size / cell).toInt().coerceAtLeast(1) else 1
-        return cells(info.minWidth, page.cellWidth) to cells(info.minHeight, page.cellHeight)
-    }
-
-    private companion object {
+    companion object {
         const val HOST_ID = 1
-        const val REQUEST_PICK = 10
-        const val REQUEST_BIND = 11
-        const val REQUEST_CONFIGURE = 12
+        private const val REQUEST_PICK = 10
+        private const val REQUEST_BIND = 11
+        private const val REQUEST_CONFIGURE = 12
+
+        /** The system asks whether this launcher may show widgets. */
+        fun bindRequest(id: Int, provider: ComponentName, user: UserHandle): Intent =
+            Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, user)
+
+        fun sizeInCells(info: AppWidgetProviderInfo, cellWidth: Float, cellHeight: Float): Pair<Int, Int> {
+            if (Build.VERSION.SDK_INT >= 31 && info.targetCellWidth > 0 && info.targetCellHeight > 0) {
+                return info.targetCellWidth to info.targetCellHeight
+            }
+            fun cells(size: Int, cell: Float) = if (cell > 0) ceil(size / cell).toInt().coerceAtLeast(1) else 1
+            return cells(info.minWidth, cellWidth) to cells(info.minHeight, cellHeight)
+        }
     }
 }
