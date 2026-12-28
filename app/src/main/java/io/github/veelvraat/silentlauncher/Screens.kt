@@ -56,6 +56,7 @@ data class Layouts(
     val swipeDown: Boolean = true,
     val filters: List<NotificationFilter> = emptyList(),
     val hideTimes: List<LocalTime> = emptyList(),
+    val themedIcons: Boolean = false,
 ) {
     val widgets get() = saved.flatMap { it.config.widgets }
 
@@ -75,6 +76,7 @@ data class Layouts(
                 newApps = newApps,
                 locked = locked, notificationRules = notificationRules, hideStatusBar = hideStatusBar,
                 swipeDown = swipeDown, filters = filters, hideTimes = hideTimes,
+                themedIcons = themedIcons,
             )
     }
 
@@ -94,6 +96,7 @@ data class Layouts(
             newApps = config.newApps,
             locked = config.locked, notificationRules = config.notificationRules, hideStatusBar = config.hideStatusBar,
             swipeDown = config.swipeDown, filters = config.filters, hideTimes = config.hideTimes,
+            themedIcons = config.themedIcons,
         )
         return if (!isSaved(screen) && config == shared.forScreen(screen)) shared else shared.put(screen, config)
     }
@@ -132,6 +135,7 @@ data class Layouts(
             newApps = false,
             locked = false, notificationRules = emptyList(), hideStatusBar = false, swipeDown = true, filters = emptyList(),
             hideTimes = emptyList(),
+            themedIcons = false,
         )
         val layout = ScreenLayout(screen, own)
         val index = saved.indexOfFirst { it.screen?.matches(screen) == true }
@@ -195,6 +199,7 @@ data class Layouts(
             JSONObject().put("important", it.important).put("all", JSONArray(it.expressions.map(Expression::text)))
         }))
         .put("hideTimes", JSONArray(hideTimes.map { it.toString() }))
+        .put("icons", JSONObject().put("themed", themedIcons))
         .toString(2)
 
     companion object {
@@ -229,6 +234,7 @@ data class Layouts(
                 hideTimes = json.optJSONArray("hideTimes")?.let { times ->
                     recentTimes((0 until times.length()).mapNotNull { timeFromJson(times.optString(it)) })
                 }.orEmpty(),
+                themedIcons = json.optJSONObject("icons")?.optBoolean("themed") ?: false,
             ).withDistinctWidgets()
         }
 

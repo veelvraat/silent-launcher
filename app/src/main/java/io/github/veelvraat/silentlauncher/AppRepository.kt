@@ -51,7 +51,7 @@ class AppRepository(private val context: Context) {
     private val userManager = context.getSystemService(UserManager::class.java)
 
     /** Slow, because it loads icons. Call it off the main thread. */
-    fun load(): AppList {
+    fun load(themedIcons: Boolean): AppList {
         val density = context.resources.displayMetrics.densityDpi
         val collator = Collator.getInstance()
         val profiles = profiles
@@ -67,7 +67,7 @@ class AppRepository(private val context: Context) {
             }
             activities.filter { it.componentName.packageName != context.packageName }.map {
                 AppEntry(
-                    it.componentName, user, it.label.toString(), it.getBadgedIcon(density), profile,
+                    it.componentName, user, it.label.toString(), it.icon(context, density, themedIcons), profile,
                     key = "${it.componentName.flattenToShortString()}#$serial",
                     canUninstall = it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0,
                     isPaused = isPaused || it.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED != 0,

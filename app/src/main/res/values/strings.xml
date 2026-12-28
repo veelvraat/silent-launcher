@@ -46,6 +46,7 @@
     <string name="icons">Icons on pages</string>
     <string name="show_labels">Show labels</string>
     <string name="icon_size">Icon size</string>
+    <string name="themed_icons">Icons in the colors of the wallpaper, if the app has them</string>
     <string name="notifications">Notifications</string>
     <string name="no_notifications">No notifications</string>
     <string name="swipe_down">Swipe down to open system notifications</string>

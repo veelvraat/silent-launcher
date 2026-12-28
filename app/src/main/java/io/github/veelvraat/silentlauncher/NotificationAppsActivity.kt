@@ -36,8 +36,9 @@ class NotificationAppsActivity : Activity() {
         val list = findViewById<RecyclerView>(R.id.list)
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = adapter
+        val themedIcons = store.load().themedIcons
         loader.execute {
-            val loaded = AppRepository(this).load()
+            val loaded = AppRepository(this).load(themedIcons)
             main.post { if (!isDestroyed) { apps = loaded; render() } }
         }
     }

@@ -76,9 +76,13 @@ class MainActivity : Activity(), HomeScreen.Host {
         if (!loader.isShutdown) loader.execute(task)
     }
 
+    private var themedIcons = false
+
     private val reloadTask = Runnable {
+        val themed = homeScreen.config.themedIcons
+        themedIcons = themed
         load {
-            val loaded = repository.load().withPinned(shortcuts.pinned())
+            val loaded = repository.load(themed).withPinned(shortcuts.pinned())
             val startApps = if (store.isNew) startApps(this, loaded) else emptyList()
             main.post {
                 if (isDestroyed) return@post
@@ -171,6 +175,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         homeScreen.onStart()
         // The settings screen may have changed it.
         window.hideStatusBar(homeScreen.config.hideStatusBar)
+        if (homeScreen.config.themedIcons != themedIcons) reload()
     }
 
     /** The system does not always recreate the activity for a new size, but the layout depends on it. */
