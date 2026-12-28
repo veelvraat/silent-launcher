@@ -14,7 +14,7 @@ Home screens:
 - Hold an app in the drawer for its shortcuts, such as a new message, and to uninstall it, or keep holding and drag it to
   put it on a page. Hold an icon on a page for the same shortcuts. Android shows them only to the default launcher. Drag icons and widgets to move them;
   hold them at the edge of the screen to change the page, or drop them at the top to remove them.
-- Apps can add their own shortcuts to a page, such as a chat or a web page, after you confirm it. This is also how
+- Apps can add their own shortcuts and widgets to a page, such as a chat or a web page, after you confirm it. This is also how
   browsers know that they can offer to install web apps, which then appear in the app list.
 - Long-press the background to edit pages: add them with the + tiles, drag to reorder,
   add widgets, change the wallpaper and open the settings. Long-press a widget and let go to resize it.

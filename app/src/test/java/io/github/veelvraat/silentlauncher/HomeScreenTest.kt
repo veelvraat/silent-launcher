@@ -58,18 +58,20 @@ class FakeWidgetManager : ShadowAppWidgetManager() {
     }
 }
 
-/** Robolectric always hands out id 0, which a real system never does. */
+/** Robolectric always hands out id 0, which a real system never does. Like there, all hosts of the app share the widgets. */
 @Implements(AppWidgetHost::class)
 class FakeWidgetHost : ShadowAppWidgetHost() {
-    private val ids = mutableListOf<Int>()
-
     @Implementation override fun allocateAppWidgetId() = ((ids.maxOrNull() ?: 0) + 1).also(ids::add)
     @Implementation fun deleteAppWidgetId(id: Int) { ids.remove(id) }
     @Implementation fun getAppWidgetIds() = ids.toIntArray()
+
+    companion object { val ids = mutableListOf<Int>() }
 }
 
 @Config(shadows = [FakeLauncherApps::class, FakeWidgetManager::class, FakeWidgetHost::class])
 class HomeScreenTest : LauncherTest() {
+    init { FakeWidgetHost.ids.clear() }
+
     private val store = ConfigStore(context)
     private val config get() = store.load()
     private val workspace get() = activity.findViewById<Workspace>(R.id.workspace)
@@ -433,33 +435,103 @@ class HomeScreenTest : LauncherTest() {
     private fun settle() = repeat(10) { Thread.sleep(20); idle() }
 
     /** An app such as a browser asks to add a shortcut. Like the real system, this one pins it when it is accepted. */
-    private fun ask(info: android.content.pm.ShortcutInfo, works: Boolean = true): PinShortcutActivity {
+    private fun ask(info: android.content.pm.ShortcutInfo, works: Boolean = true) =
+        ask(android.content.pm.LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT, info) {
+            if (works) launcherApps.pinned += info
+            works
+        }
+
+    private fun ask(type: Int, info: android.os.Parcelable, accept: (Bundle?) -> Boolean): PinActivity {
         val inner = Class.forName("android.content.pm.IPinItemRequest")
-        val system = java.lang.reflect.Proxy.newProxyInstance(inner.classLoader, arrayOf(inner)) { _, method, _ ->
+        val system = java.lang.reflect.Proxy.newProxyInstance(inner.classLoader, arrayOf(inner)) { _, method, arguments ->
             when (method.name) {
                 "isValid" -> true
-                "getShortcutInfo" -> info
-                "accept" -> { if (works) launcherApps.pinned += info; works }
+                "getShortcutInfo" -> info as? android.content.pm.ShortcutInfo
+                "getAppWidgetProviderInfo" -> info as? AppWidgetProviderInfo
+                "accept" -> accept(arguments?.firstOrNull() as Bundle?)
                 else -> null
             }
         }
-        val type = android.content.pm.LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT
         val request = ReflectionHelpers.callConstructor(
             android.content.pm.LauncherApps.PinItemRequest::class.java,
             ReflectionHelpers.ClassParameter(inner, system), ReflectionHelpers.ClassParameter(Int::class.java, type),
         )
         launcherApps.pinRequest = request
-        return Robolectric.buildActivity(PinShortcutActivity::class.java).setup().get()
+        return Robolectric.buildActivity(PinActivity::class.java).setup().get()
     }
 
-    private fun PinShortcutActivity.press(button: Int) = findViewById<View>(button).performClick()
+    private fun PinActivity.press(button: Int) = findViewById<View>(button).performClick()
 
-    @Test fun systemFindsTheScreenThatConfirmsShortcuts() {
-        val intent = Intent(android.content.pm.LauncherApps.ACTION_CONFIRM_PIN_SHORTCUT).setPackage(context.packageName)
-        val found = context.packageManager.queryIntentActivities(intent, 0).single().activityInfo
-        assertEquals(PinShortcutActivity::class.java.name, found.name)
-        // The system clears the task it starts this in, which must not be the launcher's.
-        assertTrue(found.taskAffinity.isNullOrEmpty())
+    @Test fun systemFindsTheScreenThatConfirmsShortcutsAndWidgets() {
+        for (action in listOf(
+            android.content.pm.LauncherApps.ACTION_CONFIRM_PIN_SHORTCUT,
+            android.content.pm.LauncherApps.ACTION_CONFIRM_PIN_APPWIDGET,
+        )) {
+            val found = context.packageManager.queryIntentActivities(Intent(action).setPackage(context.packageName), 0)
+                .single().activityInfo
+            assertEquals(PinActivity::class.java.name, found.name)
+            // The system clears the task it starts this in, which must not be the launcher's.
+            assertTrue(found.taskAffinity.isNullOrEmpty())
+        }
+    }
+
+    private val acceptedWidgets = mutableListOf<Int>()
+
+    private fun askForClock(works: Boolean = true) = ask(
+        android.content.pm.LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET,
+        AppWidgetManager.getInstance(context).getInstalledProvidersForProfile(personal).single().clone(), // Reading the request converts its sizes.
+    ) {
+        if (works) acceptedWidgets += it!!.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID)
+        works
+    }
+
+    @Test fun appAddsAWidget() {
+        installClock()
+        startWith(listOf(app("Mapy", 0, 0)))
+        val question = askForClock()
+        screenshot("pin-widget", question)
+        question.press(R.id.add)
+        idle()
+        assertTrue(question.isFinishing)
+        val widget = config.widgets.single()
+        assertEquals(listOf(widget.widgetId), acceptedWidgets)
+        assertTrue(widget.w > 1)
+        assertTrue(config.pages[0].items.none { it != widget && it.overlaps(widget) })
+        assertTrue(workspace.current().childFor(widget) is AppWidgetHostView)
+        controller.pause().stop().restart().start().resume()
+        assertEquals(listOf(widget.widgetId), AppWidgetHost(context, 1).appWidgetIds.toList())
+    }
+
+    @Test fun widgetFromAnAppNeedsThePermission() {
+        installClock()
+        val widgets = Shadow.extract<FakeWidgetManager>(AppWidgetManager.getInstance(context)).apply { bindingAllowed = false }
+        startWith(emptyList())
+        val question = askForClock()
+        question.press(R.id.add)
+        var request = shadowOf(question).nextStartedActivityForResult.intent
+        assertEquals(AppWidgetManager.ACTION_APPWIDGET_BIND, request.action)
+        shadowOf(question).receiveResult(request, android.app.Activity.RESULT_CANCELED, null)
+        assertFalse("can be tried again", question.isFinishing)
+        assertTrue(config.widgets.isEmpty())
+        assertEquals(0, AppWidgetHost(context, 1).appWidgetIds.size)
+        question.press(R.id.add)
+        request = shadowOf(question).nextStartedActivityForResult.intent
+        val id = request.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
+        widgets.bindingAllowed = true
+        AppWidgetManager.getInstance(context).bindAppWidgetIdIfAllowed(id, personal, clock, null)
+        shadowOf(question).receiveResult(request, android.app.Activity.RESULT_OK, null)
+        assertEquals(id, config.widgets.single().widgetId)
+        assertEquals(listOf(id), acceptedWidgets)
+    }
+
+    @Test fun widgetThatTheAppNoLongerWantsLeavesNothing() {
+        installClock()
+        startWith(emptyList())
+        val question = askForClock(works = false)
+        question.press(R.id.add)
+        assertTrue(question.isFinishing)
+        assertTrue(config.widgets.isEmpty())
+        assertEquals(0, AppWidgetHost(context, 1).appWidgetIds.size)
     }
 
     @Test fun shortcutIsAddedStartedMovedAndRemoved() {
@@ -514,7 +586,7 @@ class HomeScreenTest : LauncherTest() {
         assertEquals(View.GONE, question.findViewById<View>(R.id.add).visibility)
         assertEquals(View.VISIBLE, question.findViewById<View>(R.id.locked).visibility)
         launcherApps.pinRequest = null
-        assertTrue(Robolectric.buildActivity(PinShortcutActivity::class.java).setup().get().isFinishing)
+        assertTrue(Robolectric.buildActivity(PinActivity::class.java).setup().get().isFinishing)
     }
 
     @Test fun shortcutFromTheWorkProfileIsKeptApart() {
@@ -669,6 +741,11 @@ class HomeScreenTest : LauncherTest() {
             initialLayout = android.R.layout.simple_list_item_1
             this.configure = configure
         }
+        ReflectionHelpers.setField(info, "providerInfo", android.content.pm.ActivityInfo().apply {
+            packageName = clock.packageName
+            nonLocalizedLabel = "Zegar"
+            applicationInfo = android.content.pm.ApplicationInfo().apply { uid = android.os.Process.myUid() }
+        })
         shadowOf(AppWidgetManager.getInstance(context)).addInstalledProvidersForProfile(personal, info)
     }
 
