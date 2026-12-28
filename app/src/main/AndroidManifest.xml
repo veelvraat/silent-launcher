@@ -80,6 +80,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- Only the system can send this to it. -->
+        <receiver android:name=".WidgetsRestoredReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_HOST_RESTORED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Works only after the user allows notification access in the system settings. -->
         <service
             android:name=".NotificationListener"

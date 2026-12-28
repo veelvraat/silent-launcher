@@ -150,6 +150,17 @@ data class Layouts(
     private fun mapConfigs(change: (LauncherConfig) -> LauncherConfig) =
         copy(saved = saved.map { it.copy(config = change(it.config)) })
 
+    /**
+     * After Android has restored a backup, widgets have other ids: [ids] tells the new one for each old one. An old id
+     * that is not there can now belong to another widget, for example for widgets of work apps, which are not restored.
+     */
+    fun withRestoredWidgets(ids: Map<Int, Int>): Layouts {
+        val taken = widgets.map { it.widgetId }.distinct().filter { it !in ids && it in ids.values }
+        val unused = minOf(0, widgets.minOfOrNull { it.widgetId } ?: 0) - 1
+        val all = ids + taken.withIndex().associate { (i, id) -> id to unused - i }
+        return mapConfigs { it.mapWidgets { w -> w.copy(widgetId = all[w.widgetId] ?: w.widgetId) } }
+    }
+
     /** Keeps widgets working when an import holds ones that are already connected on this device. */
     fun reusingWidgets(current: Layouts): Layouts {
         val available = current.widgets.filter { it.widgetId > 0 }.distinctBy { it.widgetId }.toMutableList()

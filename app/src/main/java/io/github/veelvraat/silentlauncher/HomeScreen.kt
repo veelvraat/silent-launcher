@@ -125,8 +125,8 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         render()
     }
 
-    /** The ids of widgets on all screens. */
-    fun usedWidgets() = (store.layouts().widgets + config.widgets).map { it.widgetId }
+    /** The widgets on all screens. */
+    fun usedWidgets() = store.layouts().widgets + config.widgets
 
     fun showPage(index: Int, animate: Boolean = true) = workspace.showPage(index, animate)
 

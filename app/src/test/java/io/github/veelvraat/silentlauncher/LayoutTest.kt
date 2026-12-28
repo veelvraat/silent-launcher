@@ -93,6 +93,13 @@ class LayoutTest {
         assertEquals(listOf(7, -2), imported.reusingWidgets(current).widgets.map { it.widgetId })
     }
 
+    @Test fun restoredWidgetsGetTheirNewIds() {
+        val page = LauncherConfig(pages = listOf(Page(listOf(widget(0, 0, 1, 1, 5), widget(1, 0, 1, 1, 6), widget(2, 0, 1, 1, 7), widget(3, 0, 1, 1, 9)))))
+        val restored = Layouts().with(phone, page).with(unfolded, page.copy(columns = 9)).withRestoredWidgets(mapOf(5 to 6, 6 to 7))
+        val ids = listOf(6, 7, -1, 9)
+        assertEquals("all at once, and 7 is another widget now", ids + ids, restored.widgets.map { it.widgetId })
+    }
+
     @Test fun badFilesAreRefused() {
         for (text in listOf("", "x", "[]", "{}", """{"format":"other","version":1,"pages":[]}""",
             """{"format":"silent-launcher","version":99,"pages":[]}""", """{"format":"silent-launcher","version":1}""",
