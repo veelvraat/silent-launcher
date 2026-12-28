@@ -71,8 +71,13 @@ class MainActivity : Activity(), HomeScreen.Host {
     private var systemGestureHeight = 0
     private var gestureHandler: ((MotionEvent) -> Unit)? = null
 
+    /** News about apps can still arrive just after this activity was destroyed, for example by unfolding the phone. */
+    private fun load(task: () -> Unit) {
+        if (!loader.isShutdown) loader.execute(task)
+    }
+
     private val reloadTask = Runnable {
-        loader.execute {
+        load {
             val loaded = repository.load().withPinned(shortcuts.pinned())
             val startApps = if (store.isNew) startApps(this, loaded) else emptyList()
             main.post {
@@ -383,7 +388,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         else finish.run()
     }
 
-    override fun refreshShortcuts() = loader.execute {
+    override fun refreshShortcuts() = load {
         val pinned = shortcuts.pinned()
         main.post {
             if (isDestroyed) return@post

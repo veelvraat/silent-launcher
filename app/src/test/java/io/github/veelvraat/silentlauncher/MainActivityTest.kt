@@ -15,6 +15,7 @@ import org.junit.Test
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 @org.robolectric.annotation.Implements(className = "android.app.StatusBarManager", isInAndroidSdk = false)
 class FakeStatusBar {
@@ -155,6 +156,16 @@ class MainActivityTest : LauncherTest() {
     fun otherLanguagesFallBackToEnglish() {
         start()
         assertEquals("Search apps", search.hint)
+    }
+
+    /** The system may have sent them before the launcher stopped listening. */
+    @Test fun newsAboutAppsAfterTheActivityIsGoneDoNoHarm() {
+        start()
+        controller.pause().stop().destroy()
+        ReflectionHelpers.callInstanceMethod<Unit>(activity, "reload")
+        idle()
+        activity.refreshShortcuts()
+        idle()
     }
 
     @Test fun withoutWorkProfileThereIsNoWorkTab() {
