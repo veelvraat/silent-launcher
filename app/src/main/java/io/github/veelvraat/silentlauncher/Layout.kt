@@ -75,6 +75,8 @@ data class LauncherConfig(
     val hideStatusBar: Boolean = false,
     /** Swiping down on the home screen opens the system notifications. */
     val swipeDown: Boolean = true,
+    /** Notifications show their whole text and buttons without a tap. */
+    val expandNotifications: Boolean = false,
     /** Times picked last for hiding a notification, the newest first. */
     val hideTimes: List<LocalTime> = emptyList(),
     val filters: List<NotificationFilter> = emptyList(),

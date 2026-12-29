@@ -61,6 +61,10 @@
     <string name="notification_access_needed">To show notifications here and their number on app icons, Silent Launcher needs notification access. Notifications are never stored and never leave this device.</string>
     <string name="notification_access_allow">Allow access</string>
     <string name="notification_apps">Filters, important and hidden apps</string>
+    <string name="expand_all">Expand all</string>
+    <string name="collapse_all">Collapse all</string>
+    <string name="expand">Expand: %1$s</string>
+    <string name="collapse">Collapse: %1$s</string>
     <string name="notification_options">Options for %1$s</string>
     <string name="notification_settings">Notification settings</string>
     <string name="mark_important">Important: show first</string>

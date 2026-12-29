@@ -54,6 +54,7 @@ data class Layouts(
     val notificationRules: List<NotificationRule> = emptyList(),
     val hideStatusBar: Boolean = false,
     val swipeDown: Boolean = true,
+    val expandNotifications: Boolean = false,
     val filters: List<NotificationFilter> = emptyList(),
     val hideTimes: List<LocalTime> = emptyList(),
     val themedIcons: Boolean = false,
@@ -76,7 +77,7 @@ data class Layouts(
             .copy(
                 newApps = newApps,
                 locked = locked, notificationRules = notificationRules, hideStatusBar = hideStatusBar,
-                swipeDown = swipeDown, filters = filters, hideTimes = hideTimes,
+                swipeDown = swipeDown, expandNotifications = expandNotifications, filters = filters, hideTimes = hideTimes,
                 themedIcons = themedIcons, home = home,
             )
     }
@@ -96,7 +97,7 @@ data class Layouts(
         val shared = copy(
             newApps = config.newApps,
             locked = config.locked, notificationRules = config.notificationRules, hideStatusBar = config.hideStatusBar,
-            swipeDown = config.swipeDown, filters = config.filters, hideTimes = config.hideTimes,
+            swipeDown = config.swipeDown, expandNotifications = config.expandNotifications, filters = config.filters, hideTimes = config.hideTimes,
             themedIcons = config.themedIcons, home = config.home,
         )
         return if (!isSaved(screen) && config == shared.forScreen(screen)) shared else shared.put(screen, config)
@@ -139,7 +140,7 @@ data class Layouts(
         val own = config.copy(
             newApps = false,
             locked = false, notificationRules = emptyList(), hideStatusBar = false, swipeDown = true, filters = emptyList(),
-            hideTimes = emptyList(),
+            hideTimes = emptyList(), expandNotifications = false,
             themedIcons = false,
             home = 0,
         )
@@ -200,7 +201,8 @@ data class Layouts(
         .put(
             "settings",
             JSONObject().put("locked", locked).put("newApps", newApps)
-                .put("hideStatusBar", hideStatusBar).put("swipeDown", swipeDown).put("home", home),
+                .put("hideStatusBar", hideStatusBar).put("swipeDown", swipeDown).put("home", home)
+                .put("expandNotifications", expandNotifications),
         )
         .put("layouts", JSONArray((if (withWidgetIds) this else withoutWidgetIds()).saved.map { (screen, config) ->
             config.toJson().apply {
@@ -244,6 +246,7 @@ data class Layouts(
                 }.distinctBy { it.app },
                 hideStatusBar = json.optJSONObject("settings")?.optBoolean("hideStatusBar") ?: false,
                 swipeDown = json.optJSONObject("settings")?.optBoolean("swipeDown", true) ?: true,
+                expandNotifications = json.optJSONObject("settings")?.optBoolean("expandNotifications") ?: false,
                 filters = json.optJSONArray("notificationFilters")?.objects().orEmpty().map {
                     val all = it.getJSONArray("all")
                     NotificationFilter((0 until all.length()).map { i -> Expression(all.getString(i)) }, it.getBoolean("important"))

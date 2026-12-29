@@ -8,6 +8,9 @@
         <TextView style="@style/ScreenTitle" android:layout_width="0dp" android:layout_weight="1"
             android:accessibilityHeading="true" android:shadowColor="#FF000000" android:shadowDy="1"
             android:shadowRadius="8" android:text="@string/notifications" />
+        <ImageButton android:id="@+id/expand_all" android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/expand_all" android:src="@drawable/ic_expand_all" />
         <ImageButton android:id="@+id/manage_notifications" android:layout_width="48dp"
             android:layout_height="48dp" android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/notification_apps" android:src="@drawable/ic_settings" />

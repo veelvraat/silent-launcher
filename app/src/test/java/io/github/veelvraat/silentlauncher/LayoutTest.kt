@@ -81,7 +81,7 @@ class LayoutTest {
             notificationRules = listOf(NotificationRule(PackageId("app.a", WORK), "A", true), NotificationRule(PackageId("b", PERSONAL), "B", false)),
             home = 1,
         )
-        val layouts = Layouts().with(phone, config).with(unfolded, config.copy(columns = 9, locked = true, hideStatusBar = true, swipeDown = false, filters = filters, hideTimes = hideTimes, themedIcons = true))
+        val layouts = Layouts().with(phone, config).with(unfolded, config.copy(columns = 9, locked = true, hideStatusBar = true, swipeDown = false, expandNotifications = true, filters = filters, hideTimes = hideTimes, themedIcons = true))
         assertEquals(layouts, Layouts.fromJson(layouts.toJson(withWidgetIds = true)))
         val imported = Layouts.fromJson(layouts.toJson(withWidgetIds = false))
         assertEquals("not connected, but still the same widget", listOf(-1, -1), imported.widgets.map { it.widgetId })
@@ -169,9 +169,9 @@ class LayoutTest {
     @Test fun lockAndRulesAreSharedWithoutSavingALayout() {
         val rule = NotificationRule(PackageId("a", PERSONAL), "A", true)
         val before = Layouts().with(phone, icons)
-        val all = before.with(unfolded, before.forScreen(unfolded).copy(locked = true, notificationRules = listOf(rule), hideStatusBar = true, swipeDown = false, filters = filters))
+        val all = before.with(unfolded, before.forScreen(unfolded).copy(locked = true, notificationRules = listOf(rule), hideStatusBar = true, swipeDown = false, expandNotifications = true, filters = filters))
         assertFalse(all.isSaved(unfolded))
-        assertEquals(icons.copy(locked = true, notificationRules = listOf(rule), hideStatusBar = true, swipeDown = false, filters = filters), all.forScreen(phone))
+        assertEquals(icons.copy(locked = true, notificationRules = listOf(rule), hideStatusBar = true, swipeDown = false, expandNotifications = true, filters = filters), all.forScreen(phone))
     }
 
     @Test fun newAppGoesToAllScreensThatDoNotHaveIt() {

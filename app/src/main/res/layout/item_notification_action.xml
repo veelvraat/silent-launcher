@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Button xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/WelcomeButton" android:minWidth="48dp" android:paddingHorizontal="8dp"
+    android:ellipsize="end" android:maxLines="1" android:textSize="14sp" />

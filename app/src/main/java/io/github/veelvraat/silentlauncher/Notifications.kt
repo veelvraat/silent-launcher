@@ -3,6 +3,7 @@ package io.github.veelvraat.silentlauncher
 import android.app.Activity
 import android.app.Notification
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
@@ -14,6 +15,9 @@ import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+
+/** A button of a notification. With an [input], the app wants a text or one of its choices, such as a reply. */
+data class NotificationAction(val title: String, val intent: PendingIntent, val input: RemoteInput? = null)
 
 /** What the launcher needs from a notification; the rest, such as pictures, is not kept. */
 data class NotificationEntry(
@@ -30,8 +34,11 @@ data class NotificationEntry(
     val autoCancel: Boolean = true,
     val open: PendingIntent? = null,
     val icon: Icon? = null,
+    val actions: List<NotificationAction> = emptyList(),
     /** For apps without a launcher icon. */
     val appName: String? = null,
+    /** Shown instead of [text] when there is room. */
+    val longText: String = text,
     /** For the filters. */
     val fields: Map<String, String> = emptyMap(),
 )
@@ -137,22 +144,36 @@ class NotificationListener : NotificationListenerService() {
         if (!sbn.isClearable) return null
         val notification = sbn.notification
         val extras = notification.extras
+        val text = extras.text(Notification.EXTRA_TEXT)
+        val longText = extras.text(Notification.EXTRA_BIG_TEXT)
         // Notifications for all users, sent by the system, belong to no profile.
         val profile = if (sbn.user in repository.profiles) repository.profileOf(sbn.user) else PERSONAL
         return NotificationEntry(
             key = sbn.key,
             app = PackageId(sbn.packageName, profile),
             title = extras.text(Notification.EXTRA_TITLE),
-            text = extras.text(Notification.EXTRA_TEXT).ifEmpty { extras.text(Notification.EXTRA_BIG_TEXT) },
+            text = text.ifEmpty { longText },
+            longText = longText.ifEmpty { text },
             time = sbn.postTime,
             group = sbn.groupKey,
             isSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
             autoCancel = notification.flags and Notification.FLAG_AUTO_CANCEL != 0,
             open = notification.contentIntent,
             icon = notification.smallIcon,
+            actions = notification.actions.orEmpty().mapNotNull(::action),
             appName = extras.appName(),
             fields = describe(sbn, null).fields(),
         ).ranked(rankingMap)
+    }
+
+    private fun action(action: Notification.Action): NotificationAction? {
+        // Contextual ones are guesses, such as opening an address from the text, and not the app's buttons.
+        if (Build.VERSION.SDK_INT >= 29 && action.isContextual) return null
+        val title = action.title?.toString()?.trim().orEmpty()
+        val intent = action.actionIntent
+        if (title.isEmpty() || intent == null) return null
+        val input = action.remoteInputs?.firstOrNull { it.allowFreeFormInput || !it.choices.isNullOrEmpty() }
+        return NotificationAction(title, intent, input)
     }
 
     private fun NotificationEntry.ranked(rankingMap: RankingMap?): NotificationEntry {
