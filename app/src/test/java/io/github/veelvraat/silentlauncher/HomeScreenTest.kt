@@ -774,6 +774,54 @@ class HomeScreenTest : LauncherTest() {
         assertFalse(ShadowPopupMenu.getLatestPopupMenu().menu.getItem(0).isEnabled)
     }
 
+    private fun swipeRight() {
+        fun send(action: Int, x: Float) = activity.dispatchTouchEvent(
+            MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), action, x, 900f, 0)
+        )
+        send(MotionEvent.ACTION_DOWN, 100f)
+        for (x in 150..700 step 50) send(MotionEvent.ACTION_MOVE, x.toFloat())
+        send(MotionEvent.ACTION_UP, 700f)
+        idle()
+    }
+
+    private fun swipeLeft() {
+        fun send(action: Int, x: Float) = activity.dispatchTouchEvent(
+            MotionEvent.obtain(0, android.os.SystemClock.uptimeMillis(), action, x, 900f, 0)
+        )
+        send(MotionEvent.ACTION_DOWN, 700f)
+        for (x in 650 downTo 100 step 50) send(MotionEvent.ACTION_MOVE, x.toFloat())
+        send(MotionEvent.ACTION_UP, 100f)
+        idle()
+    }
+
+    @Test fun pageAddedOnTheLeftStaysLeftOfNotificationsAndHomeReturnsToMain() {
+        startWith(listOf(app("Mapy", 0, 0)))
+        openEditor()
+        pages.findViewHolderForAdapterPosition(0)!!.itemView.performClick()
+        idle()
+        @Suppress("DEPRECATION") activity.onBackPressed()
+        idle()
+        assertEquals(2, config.pages.size)
+        assertEquals(1, config.home)
+        assertEquals("still showing the original main page", 1, workspace.currentPage)
+        assertEquals(listOf(app("Mapy", 0, 0)), config.pages[1].items)
+        assertTrue(config.pages[0].items.isEmpty())
+
+        swipeRight()
+        assertTrue("notifications stay immediately left of the original main page", workspace.showsNotifications)
+        swipeRight()
+        assertEquals("the new page is further left than notifications", 0, workspace.currentPage)
+        swipeLeft()
+        assertTrue(workspace.showsNotifications)
+
+        workspace.showPage(0, animate = false)
+        idle()
+        controller.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        idle()
+        assertEquals("Home returns to the original main page", 1, workspace.currentPage)
+        assertEquals(0, workspace.scrollX)
+    }
+
     @Test fun editorAddsPagesOnBothSidesAndRemovesThem() {
         startWith(listOf(app("Mapy", 0, 0), app("Zegar", 1, 1)))
         openEditor()

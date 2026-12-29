@@ -87,7 +87,8 @@ class PinActivity : Activity() {
     }
 
     private fun place(item: HomeItem) {
-        store.save(store.load().normalized().add(0, item).first)
+        val config = store.load().normalized()
+        store.save(config.add(config.home, item).first)
         ConfigStore.onChangedElsewhere?.invoke()
     }
 

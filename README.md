@@ -10,7 +10,7 @@ The card stays until it is closed; the settings have a link to the same guide.
 
 Home screens:
 
-- The Home button or the system swipe up always returns to the first page.
+- The Home button or the system swipe up always returns to the home page. A page added on the left sits to the left of the notifications; the notifications stay immediately left of that home page.
 - The Work tab has a switch that pauses all work apps, when this is the default launcher (Android 9 and newer).
   Icons of paused apps are grey everywhere.
 - On Android 15 and newer, a tab with a padlock opens the private space, when this is the default launcher. It unlocks and
@@ -23,7 +23,7 @@ Home screens:
   browsers know that they can offer to install web apps, which then appear in the app list.
 - Long-press the background to edit pages: add them with the + tiles, drag to reorder,
   add widgets, change the wallpaper and open the settings. Long-press a widget and let go to resize it.
-- Swipe right from the first page to see your notifications. Tap one to open it, double-tap to dismiss it. The button next to each one opens the
+- Swipe right from the home page to see your notifications. Tap one to open it, double-tap to dismiss it. The button next to each one opens the
   app's notification settings, marks the app as important (shown first) or unimportant (not shown), or shows
   everything that Android tells about the notification.
   "Hide until…" there hides a notification everywhere on the phone until the chosen time; the last two times you
