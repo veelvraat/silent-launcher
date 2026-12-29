@@ -23,9 +23,12 @@ Home screens:
   browsers know that they can offer to install web apps, which then appear in the app list.
 - Long-press the background to edit pages: add them with the + tiles, drag to reorder,
   add widgets, change the wallpaper and open the settings. Long-press a widget and let go to resize it.
-- Swipe right from the home page to see your notifications. Tap one to open it, double-tap to dismiss it. The button next to each one opens the
-  app's notification settings, marks the app as important (shown first) or unimportant (not shown), or shows
-  everything that Android tells about the notification.
+- Swipe right from the home page to see your notifications. Tap one to open it, double-tap to dismiss it. The arrow
+  shows its whole text and its buttons, such as "Archive" or "Reply". The button at the top expands or collapses all
+  notifications, and the launcher remembers the choice.
+- The three dots of an expanded notification, or touching and holding any of them, open the app's notification
+  settings, mark the app as important (shown first) or unimportant (not shown), or show everything that Android
+  tells about the notification.
   "Hide until…" there hides a notification everywhere on the phone until the chosen time; the last two times you
   picked yourself stay on the list.
   App icons on pages show the number of notifications. The settings list all marked apps.

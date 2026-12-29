@@ -2,7 +2,6 @@
 <resources>
     <!-- Clear these lines after an official release. The settings hide What's new when the list is empty. -->
     <string-array name="whats_new">
-        <item>Widgets connect again by themselves after an Android backup is restored.</item>
-        <item>A page added on the left no longer changes the home page. It goes to the left of your notifications.</item>
+        <item>The arrow on a notification shows its whole text and its buttons, such as Reply or Mark as read. Its options are there too, or touch and hold it. A button at the top expands or collapses all.</item>
     </string-array>
 </resources>

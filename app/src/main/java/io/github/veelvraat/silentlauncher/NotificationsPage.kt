@@ -5,15 +5,19 @@ import android.app.Activity
 import android.app.ActivityOptions
 import android.app.AlertDialog
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.view.LayoutInflater
@@ -21,6 +25,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
@@ -33,13 +40,17 @@ import java.util.Date
 
 /** The page to the left of the home page: all notifications, with the important ones first. */
 class NotificationsPage(private val activity: Activity, private val home: HomeScreen, private val host: HomeScreen.Host) {
-    private class Row(val entry: NotificationEntry, val app: AppEntry?, val label: String)
+    private class Row(val entry: NotificationEntry, val app: AppEntry?, val label: String, val isExpanded: Boolean)
 
     private val message: View = activity.findViewById(R.id.notification_message)
     private val messageText: TextView = activity.findViewById(R.id.notification_message_text)
     private val allow: View = activity.findViewById(R.id.allow_notifications)
     private val list: RecyclerView = activity.findViewById(R.id.notification_list)
+    private val expandAll: ImageView = activity.findViewById(R.id.expand_all)
     private val adapter = Adapter()
+
+    /** Keys of notifications that the user expanded, or collapsed when all are expanded. */
+    private val toggled = mutableSetOf<String>()
 
     /** Tapped once; opens unless a second tap comes in time. */
     private var tapped: Row? = null
@@ -52,6 +63,10 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
         list.layoutManager = LinearLayoutManager(activity)
         list.adapter = adapter
         allow.setOnClickListener { activity.openNotificationAccess() }
+        expandAll.setOnClickListener {
+            toggled.clear()
+            home.update { it.copy(expandNotifications = !it.expandNotifications) }
+        }
         activity.findViewById<View>(R.id.manage_notifications).setOnClickListener {
             activity.startActivity(Intent(activity, NotificationAppsActivity::class.java))
         }
@@ -59,15 +74,25 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
 
     fun render() {
         val apps = host.appList
+        toggled.retainAll(Notifications.all.map { it.key }.toSet())
         val rows = visibleNotifications(Notifications.all, home.config).map {
             val app = apps?.byPackage?.get(it.app)
-            Row(it, app, app?.label ?: it.appName ?: it.app.name)
+            Row(it, app, app?.label ?: it.appName ?: it.app.name, home.config.expandNotifications != it.key in toggled)
         }
         adapter.show(rows)
+        val expanded = home.config.expandNotifications
+        expandAll.setImageResource(if (expanded) R.drawable.ic_collapse_all else R.drawable.ic_expand_all)
+        expandAll.contentDescription = activity.getString(if (expanded) R.string.collapse_all else R.string.expand_all)
         val allowed = Notifications.isConnected || NotificationListener.isAllowed(activity)
         message.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
         messageText.setText(if (allowed) R.string.no_notifications else R.string.notification_access_needed)
         allow.visibility = if (allowed) View.GONE else View.VISIBLE
+    }
+
+    private fun toggle(row: Row) {
+        val key = row.entry.key
+        if (!toggled.remove(key)) toggled += key
+        render()
     }
 
     /** One tap opens the notification, two dismiss it. */
@@ -92,13 +117,64 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
             row.app?.let(host::launch)
             return
         }
-        try {
-            intent.send(activity, 0, null, null, null, null, allowActivityStart())
-        } catch (_: PendingIntent.CanceledException) {
-            activity.toast(R.string.launch_failed)
+        if (send(intent) && row.entry.autoCancel) Notifications.dismiss(row.entry)
+    }
+
+    private fun send(intent: PendingIntent, extra: Intent? = null) = try {
+        intent.send(activity, 0, extra, null, null, null, allowActivityStart())
+        true
+    } catch (_: PendingIntent.CanceledException) {
+        activity.toast(R.string.launch_failed)
+        false
+    }
+
+    /** The app itself updates or removes the notification afterwards. */
+    private fun run(action: NotificationAction, row: Row) {
+        val input = action.input
+        if (input == null) {
+            send(action.intent)
             return
         }
-        if (row.entry.autoCancel) Notifications.dismiss(row.entry)
+        val dialog = AlertDialog.Builder(activity).setTitle(row.entry.title.ifEmpty { row.label })
+        if (!input.allowFreeFormInput) {
+            dialog.setItems(input.choices) { _, choice -> answer(action, input, input.choices[choice]) }.show()
+            return
+        }
+        val content = View.inflate(dialog.context, R.layout.dialog_reply, null)
+        val text = content.findViewById<EditText>(R.id.reply)
+        text.hint = input.label
+        // It would stay open for the page below.
+        fun hideKeyboard() = activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(text.windowToken, 0)
+        dialog.setView(content)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> hideKeyboard() }
+            .setPositiveButton(action.title) { _, _ ->
+                hideKeyboard()
+                answer(action, input, text.text)
+            }
+        dialog.create().apply {
+            window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            setCanceledOnTouchOutside(false) // The text would be lost.
+            show()
+            val send = getButton(DialogInterface.BUTTON_POSITIVE)
+            send.isEnabled = false
+            text.addTextChangedListener(object : TextWatcher {
+                override fun afterTextChanged(s: Editable) { send.isEnabled = s.isNotBlank() }
+                override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) = Unit
+            })
+            text.requestFocus()
+        }
+    }
+
+    private fun answer(action: NotificationAction, input: RemoteInput, text: CharSequence) {
+        val extra = Intent()
+        RemoteInput.addResultsToIntent(arrayOf(input), extra, Bundle().apply { putCharSequence(input.resultKey, text.toString()) })
+        if (Build.VERSION.SDK_INT >= 28) {
+            RemoteInput.setResultsSource(
+                extra, if (input.allowFreeFormInput) RemoteInput.SOURCE_FREE_FORM_INPUT else RemoteInput.SOURCE_CHOICE
+            )
+        }
+        send(action.intent, extra)
     }
 
     /** Since Android 14 the sender has to agree that the other app opens a screen. */
@@ -208,7 +284,7 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
                 override fun areContentsTheSame(a: Int, b: Int) =
                     // The ranking changes often, but only the filters look at the fields.
                     old[a].entry.copy(fields = emptyMap()) == new[b].entry.copy(fields = emptyMap()) &&
-                        old[a].app === new[b].app && old[a].label == new[b].label
+                        old[a].isExpanded == new[b].isExpanded && old[a].app === new[b].app && old[a].label == new[b].label
             })
             rows = new
             val atTop = !list.canScrollVertically(-1)
@@ -235,11 +311,33 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
             view.findViewById<ImageView>(R.id.icon).setImageDrawable(iconOf(row))
             view.findViewById<TextView>(R.id.app).text = listOfNotNull(row.label, work, time).joinToString(" · ")
             view.findViewById<TextView>(R.id.title).showOrHide(row.entry.title)
-            view.findViewById<TextView>(R.id.text).showOrHide(row.entry.text)
+            view.findViewById<TextView>(R.id.text).apply {
+                maxLines = if (row.isExpanded) MAX_LINES else COLLAPSED_LINES
+                showOrHide(if (row.isExpanded) row.entry.longText else row.entry.text)
+            }
             view.setOnClickListener { tap(row) }
+            view.setOnLongClickListener {
+                showOptions(row)
+                true
+            }
             view.setOnTouchListener { _, event ->
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) waitForSecondTap(row)
                 false
+            }
+            view.findViewById<ImageView>(R.id.expand).apply {
+                rotation = if (row.isExpanded) 180f else 0f
+                contentDescription = activity.getString(if (row.isExpanded) R.string.collapse else R.string.expand, row.label)
+                setOnClickListener { toggle(row) }
+            }
+            view.findViewById<View>(R.id.more).visibility = if (row.isExpanded) View.VISIBLE else View.GONE
+            view.findViewById<ViewGroup>(R.id.actions).apply {
+                removeAllViews()
+                for (action in row.entry.actions) {
+                    val button = LayoutInflater.from(context).inflate(R.layout.item_notification_action, this, false) as TextView
+                    button.text = action.title
+                    button.setOnClickListener { run(action, row) }
+                    addView(button)
+                }
             }
             view.findViewById<View>(R.id.options).apply {
                 contentDescription = activity.getString(R.string.notification_options, row.label)
@@ -251,5 +349,12 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
             text = value
             visibility = if (value.isEmpty()) View.GONE else View.VISIBLE
         }
+    }
+
+    private companion object {
+        const val COLLAPSED_LINES = 2
+
+        /** Of an expanded notification; the rest is in the app. */
+        const val MAX_LINES = 12
     }
 }

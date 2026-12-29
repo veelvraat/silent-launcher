@@ -5,11 +5,13 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.PendingIntent
 import android.app.Person
+import android.app.RemoteInput
 import android.app.TimePickerDialog
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.os.Looper
 import android.os.Process
@@ -86,7 +88,7 @@ class NotificationsTest : LauncherTest() {
     private fun titles() = (0 until shown.adapter!!.itemCount).map { row(it).findViewById<TextView>(R.id.title).text }
 
     private fun choose(row: Int, option: Int) {
-        row(row).findViewById<View>(R.id.options).performClick()
+        row(row).performLongClick()
         idle()
         shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(option)
         idle()
@@ -255,6 +257,124 @@ class NotificationsTest : LauncherTest() {
         assertEquals("app.radio", launcherApps.started.single().first.packageName)
     }
 
+    @Test fun arrowExpandsANotification() {
+        startWithIcons()
+        val long = "Pierwsza linia\n" + "bardzo długi tekst ".repeat(12)
+        val first = entry(mapy, "a", 2).copy(text = long.take(180), longText = long)
+        Notifications.put(first)
+        Notifications.put(entry(radio, "b", 1))
+        swipeRight()
+        fun arrow(i: Int) = row(i).findViewById<View>(R.id.expand)
+        fun expanded() = (0..1).map { row(it).findViewById<View>(R.id.more).visibility == View.VISIBLE }
+        fun text() = row(0).findViewById<TextView>(R.id.text).text.toString()
+        assertEquals(listOf(false, false), expanded())
+        assertEquals(long.take(180), text())
+        assertEquals(2, row(0).findViewById<TextView>(R.id.text).maxLines)
+        screenshot("notification-long")
+        assertEquals("Rozwiń: Mapy", arrow(0).contentDescription)
+        arrow(0).performClick()
+        idle()
+        assertEquals(listOf(true, false), expanded())
+        assertEquals(long, text())
+        assertEquals("Zwiń: Mapy", arrow(0).contentDescription)
+        screenshot("notification-expanded")
+        row(0).findViewById<View>(R.id.options).performClick()
+        idle()
+        assertEquals("Mapy", shadowOf(ShadowAlertDialog.getLatestAlertDialog()).title)
+        // It stays so when its app changes it, but a later one with the same key starts anew.
+        Notifications.put(first.copy(title = "zmieniony"))
+        idle()
+        assertEquals(listOf(true, false), expanded())
+        Notifications.remove("a")
+        idle()
+        Notifications.put(first)
+        idle()
+        assertEquals(listOf(false, false), expanded())
+
+        // The button at the top changes all, also those changed one by one, and is remembered.
+        val all = activity.findViewById<View>(R.id.expand_all)
+        arrow(0).performClick()
+        idle()
+        assertEquals("Rozwiń wszystkie", all.contentDescription)
+        all.performClick()
+        idle()
+        assertEquals("Zwiń wszystkie", all.contentDescription)
+        assertTrue(store.load().expandNotifications)
+        screenshot("notification-all")
+        assertEquals(listOf(true, true), expanded())
+        arrow(1).performClick()
+        idle()
+        assertEquals(listOf(true, false), expanded())
+        all.performClick()
+        idle()
+        assertEquals(listOf(false, false), expanded())
+        assertFalse(store.load().expandNotifications)
+        assertTrue(launcherApps.started.isEmpty())
+    }
+
+    private fun reply(vararg choices: String, free: Boolean = true) =
+        RemoteInput.Builder("answer").setLabel("Wiadomość").setChoices(choices).setAllowFreeFormInput(free).build()
+
+    @Test fun buttonsOfANotificationWork() {
+        startWithIcons()
+        val service = mock(NotificationListener::class.java)
+        fun intent(name: String) = PendingIntent.getBroadcast(
+            context, 0, Intent(name), if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        )
+        val sent = mutableListOf<Intent>()
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: Intent) { sent += intent }
+        }
+        val names = android.content.IntentFilter().apply { listOf("read", "reply", "pick").forEach(::addAction) }
+        androidx.core.content.ContextCompat.registerReceiver(context, receiver, names, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        Notifications.connect(service, listOf(
+            entry(mapy, "Anna", 2).copy(actions = listOf(
+                NotificationAction("Oznacz jako przeczytane", intent("read")),
+                NotificationAction("Odpowiedz", intent("reply"), reply()),
+                NotificationAction("Szybka odpowiedź", intent("pick"), reply("Tak", "Nie", free = false)),
+            )),
+            entry(radio, "b", 1),
+        ))
+        swipeRight()
+        screenshot("notification-collapsed")
+        row(0).findViewById<View>(R.id.expand).performClick()
+        idle()
+        val buttons = row(0).findViewById<ViewGroup>(R.id.actions)
+        screenshot("notification-actions")
+        assertEquals(3, buttons.childCount)
+        assertTrue("in the next line", buttons.getChildAt(2).top >= buttons.getChildAt(0).bottom)
+        assertTrue((0..2).all { buttons.getChildAt(it).right <= buttons.width })
+
+        buttons.getChildAt(0).performClick()
+        idle()
+        assertEquals("read", sent.removeAt(0).action)
+
+        buttons.getChildAt(1).performClick()
+        idle()
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        assertEquals("Anna", shadowOf(dialog).title)
+        val send = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+        val text = dialog.findViewById<EditText>(R.id.reply)
+        assertEquals("Wiadomość", text.hint)
+        assertFalse(send.isEnabled)
+        text.setText("Już jadę")
+        assertTrue(send.isEnabled)
+        send.performClick()
+        idle()
+        val answer = sent.removeAt(0)
+        assertEquals("reply", answer.action)
+        assertEquals("Już jadę", RemoteInput.getResultsFromIntent(answer).getCharSequence("answer"))
+
+        buttons.getChildAt(2).performClick()
+        idle()
+        shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(1)
+        idle()
+        assertEquals("Nie", RemoteInput.getResultsFromIntent(sent.single()).getCharSequence("answer"))
+        verifyNoMoreInteractions(service) // The app decides what happens to the notification.
+        assertTrue(launcherApps.started.isEmpty())
+        context.unregisterReceiver(receiver)
+    }
+
     @Test fun doubleTapDismissesTheNotification() {
         startWithIcons()
         val service = mock(NotificationListener::class.java)
@@ -304,6 +424,23 @@ class NotificationsTest : LauncherTest() {
     }
 
     // The service
+
+    @Test @Config(sdk = [33, 36]) fun serviceReadsTheButtons() {
+        val service = Robolectric.buildService(NotificationListener::class.java).create().get()
+        val intent = PendingIntent.getBroadcast(context, 0, Intent("a"), PendingIntent.FLAG_IMMUTABLE)
+        fun action(title: String?, to: PendingIntent? = intent) = Notification.Action.Builder(Icon.createWithResource(context, R.drawable.ic_add), title, to)
+        val picture = RemoteInput.Builder("p").setAllowFreeFormInput(false).setAllowDataType("image/png", true).build()
+        val news = posted(1, "Anna")
+        news.notification.actions = arrayOf(
+            action(" Odpowiedz ").addRemoteInput(picture).addRemoteInput(reply()).build(),
+            action("Zdjęcie").addRemoteInput(picture).build(), action("").build(), action("Nic", null).build(),
+            action("Mapa").setContextual(true).build(),
+        )
+        service.onNotificationPosted(news, null)
+        val actions = Notifications.all.single().actions
+        assertEquals(listOf("Odpowiedz", "Zdjęcie"), actions.map { it.title })
+        assertEquals(listOf("answer", null), actions.map { it.input?.resultKey })
+    }
 
     private fun posted(id: Int, title: String?, user: UserHandle = Process.myUserHandle(), flags: Int = 0): StatusBarNotification {
         val notification = Notification.Builder(context, "channel").setSmallIcon(R.drawable.ic_add)

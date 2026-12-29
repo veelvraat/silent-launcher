@@ -2,7 +2,6 @@
 <resources>
     <!-- Wyczyść te linie po oficjalnym wydaniu. Ustawienia ukrywają Co nowego, gdy lista jest pusta. -->
     <string-array name="whats_new">
-        <item>Po przywróceniu kopii Androida widżety łączą się same.</item>
-        <item>Strona dodana z lewej nie zmienia już strony głównej. Trafia na lewo od powiadomień.</item>
+        <item>Strzałka na powiadomieniu pokazuje cały tekst i przyciski, np. Odpowiedz lub Oznacz jako przeczytane. Tam są też opcje; otwiera je również przytrzymanie powiadomienia. Przycisk u góry rozwija lub zwija wszystkie.</item>
     </string-array>
 </resources>
