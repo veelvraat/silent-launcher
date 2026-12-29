@@ -3,5 +3,6 @@
     <!-- Wyczyść te linie po oficjalnym wydaniu. Ustawienia ukrywają Co nowego, gdy lista jest pusta. -->
     <string-array name="whats_new">
         <item>Po przywróceniu kopii Androida widżety łączą się same.</item>
+        <item>Strona dodana z lewej nie zmienia już strony głównej. Trafia na lewo od powiadomień.</item>
     </string-array>
 </resources>

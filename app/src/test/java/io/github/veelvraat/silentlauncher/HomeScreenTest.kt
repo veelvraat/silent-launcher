@@ -240,8 +240,9 @@ class HomeScreenTest : LauncherTest() {
         assertEquals(View.GONE, numbers.visibility)
         settings.findViewById<View>(R.id.version).performClick()
         assertEquals(View.VISIBLE, numbers.visibility)
-        assertEquals("Nazwa wersji: 0.12", settings.findViewById<TextView>(R.id.version_name).text)
-        assertEquals("Kod wersji: 12", settings.findViewById<TextView>(R.id.version_code).text)
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        assertEquals("Nazwa wersji: ${info.versionName}", settings.findViewById<TextView>(R.id.version_name).text)
+        assertEquals("Kod wersji: ${info.versionCode}", settings.findViewById<TextView>(R.id.version_code).text)
         settings.findViewById<View>(R.id.version).performClick()
         assertEquals(View.GONE, numbers.visibility)
         val row = settings.findViewById<TextView>(R.id.whats_new)
@@ -253,11 +254,8 @@ class HomeScreenTest : LauncherTest() {
         assertEquals(WhatsNewActivity::class.java.name, shadowOf(settings).nextStartedActivity.component!!.className)
         val screen = Robolectric.buildActivity(WhatsNewActivity::class.java).setup().get()
         val notes = screen.findViewById<android.widget.LinearLayout>(R.id.whats_new_notes)
-        assertEquals(1, notes.childCount)
-        assertEquals(
-            "Po przywróceniu kopii Androida widżety łączą się same.",
-            (notes.getChildAt(0) as TextView).text.toString(),
-        )
+        val shown = (0 until notes.childCount).map { (notes.getChildAt(it) as TextView).text.toString() }
+        assertEquals(context.resources.getStringArray(R.array.whats_new).toList(), shown)
     }
 
     @Test fun iconLaunchesAppAndMissingAppDoesNot() {
