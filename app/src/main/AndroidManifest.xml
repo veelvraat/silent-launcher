@@ -52,6 +52,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity android:name=".WhatsNewActivity" android:exported="false" android:theme="@style/Theme.Screen" />
         <activity android:name=".NotificationAppsActivity" android:exported="false" android:theme="@style/Theme.Screen" />
         <activity
             android:name=".NotificationDetailsActivity"

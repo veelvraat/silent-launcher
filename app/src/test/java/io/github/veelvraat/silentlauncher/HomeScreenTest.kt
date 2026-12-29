@@ -234,6 +234,32 @@ class HomeScreenTest : LauncherTest() {
         assertEquals("https://veelvraat.github.io/silent-launcher/pl/", shadowOf(settings).nextStartedActivity.dataString)
     }
 
+    @Test fun settingsOpenWhatsNew() {
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val numbers = settings.findViewById<View>(R.id.version_numbers)
+        assertEquals(View.GONE, numbers.visibility)
+        settings.findViewById<View>(R.id.version).performClick()
+        assertEquals(View.VISIBLE, numbers.visibility)
+        assertEquals("Nazwa wersji: 0.12", settings.findViewById<TextView>(R.id.version_name).text)
+        assertEquals("Kod wersji: 12", settings.findViewById<TextView>(R.id.version_code).text)
+        settings.findViewById<View>(R.id.version).performClick()
+        assertEquals(View.GONE, numbers.visibility)
+        val row = settings.findViewById<TextView>(R.id.whats_new)
+        assertEquals(View.VISIBLE, row.visibility)
+        assertEquals("Co nowego", row.text)
+        val system = settings.findViewById<View>(R.id.guide).parent as android.view.ViewGroup
+        assertTrue(system.indexOfChild(row) > system.indexOfChild(settings.findViewById(R.id.version_numbers)))
+        row.performClick()
+        assertEquals(WhatsNewActivity::class.java.name, shadowOf(settings).nextStartedActivity.component!!.className)
+        val screen = Robolectric.buildActivity(WhatsNewActivity::class.java).setup().get()
+        val notes = screen.findViewById<android.widget.LinearLayout>(R.id.whats_new_notes)
+        assertEquals(1, notes.childCount)
+        assertEquals(
+            "Po przywróceniu kopii Androida widżety łączą się same.",
+            (notes.getChildAt(0) as TextView).text.toString(),
+        )
+    }
+
     @Test fun iconLaunchesAppAndMissingAppDoesNot() {
         startWith(listOf(app("Mapy", 0, 0), app("Nieznana", 1, 0)))
         val (x, y) = cell(0, 0)

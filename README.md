@@ -43,13 +43,21 @@ Home screens:
 - The settings lock the layout, change the grid, icon labels and icon size, hide the status bar,
   show icons in the colors of the wallpaper (Android 13 and newer; apps without such an icon keep their own),
   and export or import everything as JSON. The launcher's app info screen has a link to them, too.
+  The settings show the version numbers under Version, collapsed until that row is opened.
+  What's new below them lists the short user-visible changes since the last named version.
 
 No network access. The only permission to allow is the optional notification access, and notifications
 are kept in memory only. If Android blocks it for an app installed from an APK file, first choose "Allow
 restricted settings" in the menu of the launcher's app info screen.
 
 English and Polish; to add a language, translate `app/src/main/res/values/strings.xml` into
-`values-<language>/strings.xml`.
+`values-<language>/strings.xml`, and the What's new notes in `whats_new.xml` as well.
+
+When a change is visible to the user, keep those notes current in
+`app/src/main/res/values/whats_new.xml` and `values-pl/whats_new.xml`.
+If this is the first such change after a named version, clear the existing What's new content
+before adding the new notes. After an official release, clear the notes; the settings hide the row
+when the list is empty. Skip internal refactors, tests, and dependency bumps unless the user would notice them.
 
 ## Build
 

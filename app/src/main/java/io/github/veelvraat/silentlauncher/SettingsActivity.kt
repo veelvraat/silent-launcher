@@ -35,6 +35,12 @@ class SettingsActivity : Activity() {
         findViewById<View>(R.id.notification_apps).setOnClickListener {
             start(Intent(this, NotificationAppsActivity::class.java), null)
         }
+        showVersion()
+        findViewById<View>(R.id.whats_new).apply {
+            // Cleared notes hide the row until the next unreleased changes.
+            visibility = if (resources.getStringArray(R.array.whats_new).isEmpty()) View.GONE else View.VISIBLE
+            setOnClickListener { start(Intent(this@SettingsActivity, WhatsNewActivity::class.java), null) }
+        }
         findViewById<View>(R.id.guide).setOnClickListener { openGuide() }
         findViewById<View>(R.id.set_default).setOnClickListener { openHomeSettings() }
         findViewById<View>(R.id.change_launcher).setOnClickListener { openHomeSettings() }
@@ -71,6 +77,19 @@ class SettingsActivity : Activity() {
     override fun onDestroy() {
         files.shutdown()
         super.onDestroy()
+    }
+
+    /** The numbers stay hidden until Version is tapped. */
+    @Suppress("DEPRECATION")
+    private fun showVersion() {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        findViewById<TextView>(R.id.version_name).text = getString(R.string.version_name, info.versionName)
+        findViewById<TextView>(R.id.version_code).text = getString(R.string.version_code, code)
+        val numbers = findViewById<View>(R.id.version_numbers)
+        findViewById<View>(R.id.version).setOnClickListener {
+            numbers.visibility = if (numbers.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
     }
 
     private fun start(intent: Intent, request: Int?) = try {

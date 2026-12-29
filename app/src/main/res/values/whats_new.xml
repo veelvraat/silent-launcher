@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Clear these lines after an official release. The settings hide What's new when the list is empty. -->
+    <string-array name="whats_new">
+        <item>Widgets connect again by themselves after an Android backup is restored.</item>
+    </string-array>
+</resources>
