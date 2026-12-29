@@ -3,5 +3,6 @@
     <!-- Clear these lines after an official release. The settings hide What's new when the list is empty. -->
     <string-array name="whats_new">
         <item>Widgets connect again by themselves after an Android backup is restored.</item>
+        <item>A page added on the left no longer changes the home page. It goes to the left of your notifications.</item>
     </string-array>
 </resources>
