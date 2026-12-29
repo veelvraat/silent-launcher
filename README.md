@@ -43,7 +43,8 @@ Home screens:
 - The settings lock the layout, change the grid, icon labels and icon size, hide the status bar,
   show icons in the colors of the wallpaper (Android 13 and newer; apps without such an icon keep their own),
   and export or import everything as JSON. The launcher's app info screen has a link to them, too.
-  What's new in the settings lists the short user-visible changes since the last named version.
+  The settings show the version numbers under Version, collapsed until that row is opened.
+  What's new below them lists the short user-visible changes since the last named version.
 
 No network access. The only permission to allow is the optional notification access, and notifications
 are kept in memory only. If Android blocks it for an app installed from an APK file, first choose "Allow
