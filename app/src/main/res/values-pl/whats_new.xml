@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wyczyść te linie po oficjalnym wydaniu. Ustawienia ukrywają Co nowego, gdy lista jest pusta. -->
+    <string-array name="whats_new">
+        <item>Po przywróceniu kopii Androida widżety łączą się same.</item>
+    </string-array>
+</resources>

@@ -114,6 +114,7 @@
     <string name="welcome_right">Swipe right: your notifications</string>
     <string name="welcome_down">Swipe down: system notifications</string>
     <string name="welcome_hold">Hold an empty place: pages, widgets and settings</string>
+    <string name="whats_new">What\'s new</string>
     <string name="guide">How it works</string>
     <string name="close">Close</string>
     <string name="guide_url">https://veelvraat.github.io/silent-launcher/</string>

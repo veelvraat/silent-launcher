@@ -35,6 +35,11 @@ class SettingsActivity : Activity() {
         findViewById<View>(R.id.notification_apps).setOnClickListener {
             start(Intent(this, NotificationAppsActivity::class.java), null)
         }
+        findViewById<View>(R.id.whats_new).apply {
+            // Cleared notes hide the row until the next unreleased changes.
+            visibility = if (resources.getStringArray(R.array.whats_new).isEmpty()) View.GONE else View.VISIBLE
+            setOnClickListener { start(Intent(this@SettingsActivity, WhatsNewActivity::class.java), null) }
+        }
         findViewById<View>(R.id.guide).setOnClickListener { openGuide() }
         findViewById<View>(R.id.set_default).setOnClickListener { openHomeSettings() }
         findViewById<View>(R.id.change_launcher).setOnClickListener { openHomeSettings() }

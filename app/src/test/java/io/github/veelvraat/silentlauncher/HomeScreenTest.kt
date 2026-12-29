@@ -234,6 +234,22 @@ class HomeScreenTest : LauncherTest() {
         assertEquals("https://veelvraat.github.io/silent-launcher/pl/", shadowOf(settings).nextStartedActivity.dataString)
     }
 
+    @Test fun settingsOpenWhatsNew() {
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val row = settings.findViewById<TextView>(R.id.whats_new)
+        assertEquals(View.VISIBLE, row.visibility)
+        assertEquals("Co nowego", row.text)
+        row.performClick()
+        assertEquals(WhatsNewActivity::class.java.name, shadowOf(settings).nextStartedActivity.component!!.className)
+        val screen = Robolectric.buildActivity(WhatsNewActivity::class.java).setup().get()
+        val notes = screen.findViewById<android.widget.LinearLayout>(R.id.whats_new_notes)
+        assertEquals(1, notes.childCount)
+        assertEquals(
+            "Po przywróceniu kopii Androida widżety łączą się same.",
+            (notes.getChildAt(0) as TextView).text.toString(),
+        )
+    }
+
     @Test fun iconLaunchesAppAndMissingAppDoesNot() {
         startWith(listOf(app("Mapy", 0, 0), app("Nieznana", 1, 0)))
         val (x, y) = cell(0, 0)
