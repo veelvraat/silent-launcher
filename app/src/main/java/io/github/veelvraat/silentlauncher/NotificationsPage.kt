@@ -31,7 +31,7 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.util.Date
 
-/** The page to the left of the home screen: all notifications, with the important ones first. */
+/** The page to the left of the home page: all notifications, with the important ones first. */
 class NotificationsPage(private val activity: Activity, private val home: HomeScreen, private val host: HomeScreen.Host) {
     private class Row(val entry: NotificationEntry, val app: AppEntry?, val label: String)
 

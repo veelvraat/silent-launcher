@@ -57,6 +57,7 @@ data class Layouts(
     val filters: List<NotificationFilter> = emptyList(),
     val hideTimes: List<LocalTime> = emptyList(),
     val themedIcons: Boolean = false,
+    val home: Int = 0,
 ) {
     val widgets get() = saved.flatMap { it.config.widgets }
 
@@ -76,7 +77,7 @@ data class Layouts(
                 newApps = newApps,
                 locked = locked, notificationRules = notificationRules, hideStatusBar = hideStatusBar,
                 swipeDown = swipeDown, filters = filters, hideTimes = hideTimes,
-                themedIcons = themedIcons,
+                themedIcons = themedIcons, home = home,
             )
     }
 
@@ -96,7 +97,7 @@ data class Layouts(
             newApps = config.newApps,
             locked = config.locked, notificationRules = config.notificationRules, hideStatusBar = config.hideStatusBar,
             swipeDown = config.swipeDown, filters = config.filters, hideTimes = config.hideTimes,
-            themedIcons = config.themedIcons,
+            themedIcons = config.themedIcons, home = config.home,
         )
         return if (!isSaved(screen) && config == shared.forScreen(screen)) shared else shared.put(screen, config)
     }
@@ -104,7 +105,7 @@ data class Layouts(
     /** Changes the number or order of pages, on all screens. */
     fun withPages(screen: Screen, change: (List<Page>) -> List<Page>): Layouts {
         val all = normalized()
-        return all.put(screen, all.forScreen(screen)).mapConfigs { it.copy(pages = change(it.pages)) }
+        return all.put(screen, all.forScreen(screen)).mapConfigs { it.copy(pages = change(it.pages)) }.normalized()
     }
 
     /** Adds an icon on all screens, except where the app already has one. */
@@ -113,7 +114,7 @@ data class Layouts(
         val used = if (all.saved.isEmpty()) all.put(screen, all.forScreen(screen)) else all
         return used.mapConfigs { config ->
             val isThere = config.pages.any { page -> page.items.any { it is AppItem && it.packageId == item.packageId } }
-            if (isThere) config else config.add(0, item).first
+            if (isThere) config else config.add(home, item).first
         }.padded()
     }
 
@@ -128,7 +129,11 @@ data class Layouts(
 
     fun isPageEmpty(index: Int) = saved.all { it.config.pages.getOrNull(index)?.items.isNullOrEmpty() }
 
-    fun normalized() = mapConfigs(LauncherConfig::normalized).padded()
+    fun normalized(): Layouts {
+        val all = mapConfigs(LauncherConfig::normalized).padded()
+        val count = all.saved.maxOfOrNull { it.config.pages.size } ?: 1
+        return all.copy(home = all.home.coerceIn(0, (count - 1).coerceAtLeast(0)))
+    }
 
     private fun put(screen: Screen, config: LauncherConfig): Layouts {
         val own = config.copy(
@@ -136,6 +141,7 @@ data class Layouts(
             locked = false, notificationRules = emptyList(), hideStatusBar = false, swipeDown = true, filters = emptyList(),
             hideTimes = emptyList(),
             themedIcons = false,
+            home = 0,
         )
         val layout = ScreenLayout(screen, own)
         val index = saved.indexOfFirst { it.screen?.matches(screen) == true }
@@ -194,7 +200,7 @@ data class Layouts(
         .put(
             "settings",
             JSONObject().put("locked", locked).put("newApps", newApps)
-                .put("hideStatusBar", hideStatusBar).put("swipeDown", swipeDown),
+                .put("hideStatusBar", hideStatusBar).put("swipeDown", swipeDown).put("home", home),
         )
         .put("layouts", JSONArray((if (withWidgetIds) this else withoutWidgetIds()).saved.map { (screen, config) ->
             config.toJson().apply {
@@ -246,6 +252,7 @@ data class Layouts(
                     recentTimes((0 until times.length()).mapNotNull { timeFromJson(times.optString(it)) })
                 }.orEmpty(),
                 themedIcons = json.optJSONObject("icons")?.optBoolean("themed") ?: false,
+                home = json.optJSONObject("settings")?.optInt("home") ?: 0,
             ).withDistinctWidgets()
         }
 

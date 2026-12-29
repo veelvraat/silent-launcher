@@ -14,7 +14,8 @@ import kotlin.math.roundToInt
 
 /**
  * All pages side by side. Swiping sideways changes the page; a long press is reported with its position.
- * The first child comes from the layout and is the notifications page, to the left of page 0.
+ * The first child comes from the layout and is the notifications page, immediately left of [home].
+ * Pages before [home] sit further left; [home] and later pages sit to the right.
  */
 class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, attrs) {
     var onLongPress: (x: Float, y: Float) -> Unit = { _, _ -> }
@@ -24,6 +25,13 @@ class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
         private set
     var isScrolling = false
         private set
+    /** Index of the page that Home returns to. Notifications stay immediately left of it. */
+    var home = 0
+        set(value) {
+            if (field == value) return
+            field = value.coerceAtLeast(0)
+            requestLayout()
+        }
 
     private val config = ViewConfiguration.get(context)
     private var animator: ValueAnimator? = null
@@ -47,13 +55,13 @@ class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
         currentPage = page
         animator?.cancel()
         if (animate && width > 0) {
-            animator = ValueAnimator.ofInt(scrollX, page * width).apply {
+            animator = ValueAnimator.ofInt(scrollX, scrollOf(page)).apply {
                 duration = 250
                 addUpdateListener { scrollTo(it.animatedValue as Int, 0) }
                 start()
             }
         } else {
-            scrollTo(page * width, 0)
+            scrollTo(scrollOf(page), 0)
         }
         if (changed) onPageChanged()
     }
@@ -67,8 +75,12 @@ class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val width = r - l
-        for (i in 0 until childCount) getChildAt(i).layout((i - 1) * width, 0, i * width, b - t)
-        if (changed) scrollTo(currentPage * width, 0)
+        getChildAt(0).layout(-width, 0, 0, b - t)
+        for (i in 0 until pageCount) {
+            val x = pageX(i)
+            getChildAt(i + 1).layout(x, 0, x + width, b - t)
+        }
+        if (changed) scrollTo(scrollOf(currentPage), 0)
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -99,8 +111,9 @@ class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
         track(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE -> if (isScrolling) {
-                val last = (pageCount - 1) * width
-                scrollTo((downScroll + downX - event.x).roundToInt().coerceIn(NOTIFICATIONS * width, last), 0)
+                val left = if (pageCount > 0 && home > 0) pageX(0) else NOTIFICATIONS * width
+                val last = if (pageCount > 0) pageX(pageCount - 1) else 0
+                scrollTo((downScroll + downX - event.x).roundToInt().coerceIn(left, last), 0)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (isScrolling) {
                 isScrolling = false
@@ -129,14 +142,31 @@ class Workspace(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
     }
 
     private fun pageAfterSwipe(cancelled: Boolean): Int {
+        if (cancelled || width == 0) return currentPage
+        val pages = slots()
+        val left = scrollOf(pages.first())
+        val last = pages.lastIndex
         val speed = velocity?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f
-        return when {
-            cancelled -> currentPage
-            speed < -config.scaledMinimumFlingVelocity * 4 -> scrollX.floorDiv(width) + 1
-            speed > config.scaledMinimumFlingVelocity * 4 -> (scrollX - 1).floorDiv(width)
-            else -> (scrollX.toFloat() / width).roundToInt()
+        val visual = when {
+            speed < -config.scaledMinimumFlingVelocity * 4 -> (scrollX - left).floorDiv(width) + 1
+            speed > config.scaledMinimumFlingVelocity * 4 -> (scrollX - left - 1).floorDiv(width)
+            else -> ((scrollX - left).toFloat() / width).roundToInt()
         }
+        return pages[visual.coerceIn(0, last)]
     }
+
+    /** Left to right: pages before home, notifications, then home and the pages after it. */
+    private fun slots(): List<Int> {
+        val pages = mutableListOf<Int>()
+        for (i in 0 until home.coerceAtMost(pageCount)) pages += i
+        pages += NOTIFICATIONS
+        for (i in home.coerceAtMost(pageCount) until pageCount) pages += i
+        return pages
+    }
+
+    private fun pageX(index: Int) = if (index < home) (index - home - 1) * width else (index - home) * width
+
+    private fun scrollOf(page: Int) = if (page == NOTIFICATIONS) -width else pageX(page)
 
     /** True when a view under the finger scrolls vertically, such as a list in a widget. */
     fun scrollsVerticallyAt(x: Float, y: Float): Boolean {

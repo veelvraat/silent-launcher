@@ -238,7 +238,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         goBack()
-        homeScreen.showPage(0, animate = hasWindowFocus())
+        homeScreen.showPage(homeScreen.config.home, animate = hasWindowFocus())
     }
 
     @SuppressLint("GestureBackNavigation") // Newer versions use the callback registered in onCreate.

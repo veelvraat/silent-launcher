@@ -133,7 +133,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
     /** Returns true when the notifications were open. */
     fun leaveNotifications(animate: Boolean = true): Boolean {
         if (!workspace.showsNotifications) return false
-        showPage(0, animate)
+        showPage(config.home, animate)
         return true
     }
 
@@ -143,7 +143,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         update { config ->
             val shown = apps.take(config.columns)
             val left = (config.columns - shown.size) / 2
-            config.withPage(0, shown.mapIndexed { i, app -> AppItem(app.id, app.label, left + i, config.rows - 1) })
+            config.withPage(config.home, shown.mapIndexed { i, app -> AppItem(app.id, app.label, left + i, config.rows - 1) })
         }
     }
 
@@ -159,6 +159,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
      */
     fun render() {
         badges = badgeCounts(Notifications.all, config)
+        workspace.home = config.home
         while (workspace.pageCount > config.pages.size) workspace.removeViewAt(workspace.childCount - 1)
         while (workspace.pageCount < config.pages.size) workspace.addView(PageLayout(activity))
         config.pages.forEachIndexed { i, page ->
@@ -199,7 +200,7 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
         )).joinToString()
     }
 
-    private fun showIndicator() = indicator.show(config.pages.size, workspace.currentPage)
+    private fun showIndicator() = indicator.show(config.pages.size, workspace.currentPage, config.home)
 
     private fun itemView(label: String): View {
         val view = LayoutInflater.from(activity).inflate(R.layout.item_app, workspace, false)
@@ -490,22 +491,35 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
 
     fun addPage(atStart: Boolean) {
         val current = workspace.currentPage
-        updateAll { it.withPages(store.screen) { pages -> if (atStart) listOf(Page()) + pages else pages + Page() } }
+        val home = config.home
+        updateAll {
+            it.withPages(store.screen) { pages -> if (atStart) listOf(Page()) + pages else pages + Page() }
+                .copy(home = if (atStart) home + 1 else home)
+        }
         // Keep showing the same page as before.
-        if (atStart) showPage(current + 1, animate = false)
+        if (atStart && current != Workspace.NOTIFICATIONS) showPage(current + 1, animate = false)
     }
 
     fun reorderPages(order: List<Int>) {
         val current = workspace.currentPage
-        updateAll { it.withPages(store.screen) { pages -> order.map(pages::get) } }
-        showPage(order.indexOf(current), animate = false)
+        val home = order.indexOf(config.home)
+        updateAll { it.withPages(store.screen) { pages -> order.map(pages::get) }.copy(home = home) }
+        if (current != Workspace.NOTIFICATIONS) showPage(order.indexOf(current), animate = false)
     }
 
     fun removePage(index: Int, onRemoved: () -> Unit) {
         if (config.pages.size < 2) return
         fun remove() {
             val current = workspace.currentPage
-            updateAll { it.withPages(store.screen) { pages -> pages.filterIndexed { i, _ -> i != index } } }
+            val home = config.home
+            updateAll {
+                it.withPages(store.screen) { pages -> pages.filterIndexed { i, _ -> i != index } }
+                    .copy(home = when {
+                        index < home -> home - 1
+                        index == home -> home.coerceAtMost(config.pages.size - 2)
+                        else -> home
+                    })
+            }
             widgets.deleteUnused()
             keepUsedShortcuts()
             if (index < current) showPage(current - 1, animate = false)

@@ -189,15 +189,17 @@ class BadgedIconView(context: Context, attrs: AttributeSet?) : ImageView(context
     }
 }
 
-/** Dots that show which page is open. The first one, a ring, is the notifications page. */
+/** Dots that show which page is open. The ring is the notifications page, immediately left of home. */
 class PageIndicator(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private var count = 1
     private var current = 0
+    private var home = 0
 
-    fun show(count: Int, current: Int) {
+    fun show(count: Int, current: Int, home: Int = 0) {
         this.count = count
         this.current = current
+        this.home = home
         contentDescription = if (current == Workspace.NOTIFICATIONS) resources.getString(R.string.notifications)
         else resources.getString(R.string.page_position, current + 1, count)
         invalidate()
@@ -205,15 +207,21 @@ class PageIndicator(context: Context, attrs: AttributeSet?) : View(context, attr
 
     override fun onDraw(canvas: Canvas) {
         val density = resources.displayMetrics.density
+        val dots = count + 1
         // Many pages still have to fit the width.
-        val step = minOf(14 * density, width.toFloat() / (count + 1))
+        val step = minOf(14 * density, width.toFloat() / dots)
         val radius = minOf(3 * density, step / 3)
         paint.strokeWidth = density
-        for (i in Workspace.NOTIFICATIONS until count) {
-            val ring = i == Workspace.NOTIFICATIONS && i != current
+        for (slot in 0 until dots) {
+            val page = when {
+                slot < home -> slot
+                slot == home -> Workspace.NOTIFICATIONS
+                else -> slot - 1
+            }
+            val ring = page == Workspace.NOTIFICATIONS && page != current
             paint.style = if (ring) Paint.Style.STROKE else Paint.Style.FILL
-            paint.alpha = if (i == current) 255 else if (ring) 170 else 110
-            canvas.drawCircle(width / 2f + (i + 1 - count / 2f) * step, height / 2f, radius, paint)
+            paint.alpha = if (page == current) 255 else if (ring) 170 else 110
+            canvas.drawCircle(width / 2f + (slot - (dots - 1) / 2f) * step, height / 2f, radius, paint)
         }
     }
 }

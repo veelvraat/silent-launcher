@@ -79,6 +79,7 @@ class LayoutTest {
             5, 7, false, 60,
             listOf(Page(listOf(app("a", 1, 2, WORK), widget(0, 3, 3, 2))), Page(), Page(listOf(app("Żółw", 0, 0)))),
             notificationRules = listOf(NotificationRule(PackageId("app.a", WORK), "A", true), NotificationRule(PackageId("b", PERSONAL), "B", false)),
+            home = 1,
         )
         val layouts = Layouts().with(phone, config).with(unfolded, config.copy(columns = 9, locked = true, hideStatusBar = true, swipeDown = false, filters = filters, hideTimes = hideTimes, themedIcons = true))
         assertEquals(layouts, Layouts.fromJson(layouts.toJson(withWidgetIds = true)))
@@ -196,6 +197,18 @@ class LayoutTest {
         assertEquals(listOf(1, 0), all.forScreen(unfolded).pages.map { it.items.size })
         all = all.withPages(sideways) { it.drop(1) }
         assertEquals(listOf(1, 1, 1), listOf(phone, unfolded, sideways).map { all.forScreen(it).pages.size })
+    }
+
+    @Test fun addingAPageOnTheLeftKeepsHomeAndNotificationsTogether() {
+        var all = Layouts().with(phone, icons)
+        all = all.withPages(phone) { listOf(Page()) + it }.copy(home = 1)
+        assertEquals(1, all.forScreen(phone).home)
+        assertEquals(2, all.forScreen(unfolded).pages.size)
+        assertEquals(1, all.forScreen(unfolded).home)
+        assertEquals(all, Layouts.fromJson(all.toJson(withWidgetIds = true)))
+        val older = org.json.JSONObject(all.toJson(withWidgetIds = true))
+        older.getJSONObject("settings").remove("home")
+        assertEquals("an older file still starts at the first page", 0, Layouts.fromJson(older.toString()).home)
     }
 
     @Test fun layoutFromAnOlderVersionGoesToTheFirstScreen() {

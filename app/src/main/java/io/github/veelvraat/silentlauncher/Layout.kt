@@ -80,6 +80,11 @@ data class LauncherConfig(
     val filters: List<NotificationFilter> = emptyList(),
     /** Icons in the colors of the wallpaper, for apps that have them. */
     val themedIcons: Boolean = false,
+    /**
+     * The page Home returns to. Pages before it sit to the left of the notifications page;
+     * this page and the ones after it sit to the right.
+     */
+    val home: Int = 0,
 ) {
     val widgets get() = pages.flatMap { it.items }.filterIsInstance<WidgetItem>()
     val shortcuts get() = pages.flatMap { it.items }.filterIsInstance<ShortcutItem>().map { it.shortcut }
@@ -141,7 +146,8 @@ data class LauncherConfig(
             Page(kept)
         })
         for ((page, item) in overflow) result = result.add(page, item).first
-        return if (result == this) this else result
+        val home = result.home.coerceIn(0, result.pages.lastIndex)
+        return if (result == this && home == this.home) this else result.copy(home = home)
     }
 
     fun mapWidgets(change: (WidgetItem) -> WidgetItem) =

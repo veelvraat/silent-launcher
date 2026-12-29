@@ -30,7 +30,7 @@ fun startApps(context: Context, apps: AppList): List<AppEntry> = listOf(
     }
 }.distinct()
 
-/** A card with the gestures on the first page. Shown from the first start until it is closed. */
+/** A card with the gestures on the home page. Shown from the first start until it is closed. */
 class WelcomeCard(activity: Activity, workspace: Workspace, isFirstStart: Boolean) {
     private val prefs = activity.getSharedPreferences("welcome", Context.MODE_PRIVATE)
     private val card: View = activity.findViewById(R.id.welcome)
