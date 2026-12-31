@@ -192,7 +192,11 @@ class MainActivity : Activity(), HomeScreen.Host {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(profileReceiver, filter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(profileReceiver, filter)
         reload()
+        // The Start key can also be what starts the launcher.
+        if (savedInstanceState == null && intent.opensAppList()) openDrawer()
     }
+
+    private fun Intent.opensAppList() = action == Intent.ACTION_ALL_APPS || action == ACTION_START_MENU
 
     override fun onStart() {
         super.onStart()
@@ -250,14 +254,10 @@ class MainActivity : Activity(), HomeScreen.Host {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        when (intent.action) {
-            Intent.ACTION_ALL_APPS, ACTION_START_MENU -> toggleStartMenu()
-            else -> {
-                switcher.close()
-                goBack()
-                homeScreen.showPage(homeScreen.config.home, animate = hasWindowFocus())
-            }
-        }
+        if (intent.opensAppList()) return toggleStartMenu()
+        switcher.close()
+        goBack()
+        homeScreen.showPage(homeScreen.config.home, animate = hasWindowFocus())
     }
 
     /**
