@@ -57,6 +57,7 @@ private fun Activity.openKeyboardAccess() {
 class KeyboardService : AccessibilityService() {
     private val keys = KeyboardTracker()
     private val recentApps by lazy { RecentApps(this) }
+    private var launcherInFront = false
     private var switcher: AppSwitcher? = null
     private var panel: HorizontalScrollView? = null
 
@@ -78,7 +79,18 @@ class KeyboardService : AccessibilityService() {
     /** Only tells which app is in front. */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        event.packageName?.let { OpenApps.packageInFront(it.toString(), recentApps) }
+        val name = event.packageName?.toString() ?: return
+        if (name == packageName) {
+            // Not the row of apps, which has the same package.
+            if (event.className?.endsWith("Activity") == true) launcherInFront = true
+            return
+        }
+        // Android does not tell the profile, so of a personal and a work app it is the one opened last.
+        val order = OpenApps.list(recentApps).map { it.key }
+        val app = OpenApps.installed?.apps.orEmpty().filter { it.component.packageName == name && it.profile != PRIVATE }
+            .minByOrNull { app -> order.indexOf(app.key).let { if (it < 0) order.size else it } } ?: return
+        launcherInFront = false
+        OpenApps.inFront(app.key)
     }
 
     override fun onInterrupt() = Unit
@@ -108,7 +120,7 @@ class KeyboardService : AccessibilityService() {
 
     private fun step(back: Boolean) {
         val current = switcher ?: showPanel() ?: return
-        current.step(back, fromApp = !MainActivity.visible) { OpenApps.list(recentApps) }
+        current.step(back, fromApp = !launcherInFront) { OpenApps.list(recentApps) }
         if (!current.isOpen) {
             hidePanel()
             Toast.makeText(this, R.string.no_recent_apps, Toast.LENGTH_SHORT).show()

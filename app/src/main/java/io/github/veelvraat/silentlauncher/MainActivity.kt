@@ -205,16 +205,6 @@ class MainActivity : Activity(), HomeScreen.Host {
         registerAllAppsAction(this)
     }
 
-    override fun onResume() {
-        super.onResume()
-        visible = true
-    }
-
-    override fun onPause() {
-        visible = false
-        super.onPause()
-    }
-
     /** The system does not always recreate the activity for a new size, but the layout depends on it. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -658,10 +648,8 @@ class MainActivity : Activity(), HomeScreen.Host {
         window.drawBehindSystemBars()
     }
 
-    companion object {
-        /** The keyboard service uses this to know whether Alt+Tab starts from another app. */
-        @JvmField @Volatile var visible = false
-        private const val OPEN_DISTANCE_DP = 24
-        private const val CLOSE_DISTANCE_DP = 64
+    private companion object {
+        const val OPEN_DISTANCE_DP = 24
+        const val CLOSE_DISTANCE_DP = 64
     }
 }

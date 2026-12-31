@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Silent Launcher</string>
+    <string name="app_name" translatable="false">Silent Launcher Internal</string>
     <string name="change_launcher">Change launcher</string>
     <string name="set_default">Set as default launcher</string>
     <string name="open_apps">Open the app list</string>

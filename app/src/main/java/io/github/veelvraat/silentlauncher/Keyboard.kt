@@ -1,6 +1,5 @@
 package io.github.veelvraat.silentlauncher
 
-import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.RemoteAction
@@ -104,7 +103,7 @@ class KeyboardTracker {
 
 data class KeyPress(val action: KeyAction, val used: Boolean)
 
-/** Opens the app list, also from the system's all-apps action and from the keyboard service. */
+/** Opens the app list, also from the system's all-apps action. */
 const val ACTION_START_MENU = "io.github.veelvraat.silentlauncher.START_MENU"
 
 fun launcherKeyIntent(context: Context, action: String) =

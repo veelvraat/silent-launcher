@@ -8,25 +8,13 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.TextView
 
-/**
- * The apps that were in front, the newest first, in memory only. The launcher knows those that it opened;
- * the keyboard service also sees others, such as those opened from a link.
- */
+/** The apps that were in front, the newest first, in memory only. */
 object OpenApps {
-    /** Loaded by the launcher, or by the keyboard service when it starts first. */
     var installed: AppList? = null
     private var keys: List<String> = emptyList()
 
     fun inFront(key: String) {
         keys = (listOf(key) + (keys - key)).take(LIMIT)
-    }
-
-    /** Android does not tell the profile, so of a personal and a work app it is the one opened last. */
-    fun packageInFront(name: String, recent: RecentApps) {
-        val all = installed?.apps?.filter { it.component.packageName == name && it.profile != PRIVATE }.orEmpty()
-        val known = keys + recent.keys()
-        val app = all.minByOrNull { app -> known.indexOf(app.key).let { if (it < 0) Int.MAX_VALUE else it } } ?: return
-        inFront(app.key)
     }
 
     /** After these come the ones that were opened from the launcher earlier. */

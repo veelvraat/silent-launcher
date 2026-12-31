@@ -18,6 +18,9 @@ android {
         targetSdk = 36
         versionCode = 15
         versionName = "0.15"
+        // Only for internal app sharing; it can be installed next to the official version.
+        applicationIdSuffix = ".internal"
+        versionNameSuffix = "-internal"
     }
     signingConfigs {
         if (keystoreFile.exists()) create("release") {

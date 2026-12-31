@@ -1,4 +1,9 @@
 # silent-launcher
+
+> This is the `internal` branch: the official version plus features that need an accessibility service. Its app is
+> "Silent Launcher Internal" (`io.github.veelvraat.silentlauncher.internal`), shared only with internal app sharing on
+> Google Play. New features go to `main` first, and then `main` is merged here. Never merge this branch into `main`.
+
 A very minimalistic and simple launcher for Android. How it works, with pictures: https://veelvraat.github.io/silent-launcher/
 
 Swipe up on the home screen to open the app drawer: a focused search box, two rows of
