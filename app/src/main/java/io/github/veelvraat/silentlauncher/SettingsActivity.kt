@@ -32,6 +32,7 @@ class SettingsActivity : Activity() {
         findViewById<View>(R.id.root).padForSystemBars()
         store = ConfigStore(this)
         findViewById<View>(R.id.notification_access).setOnClickListener { openNotificationAccess() }
+        findViewById<View>(R.id.keyboard_access).setOnClickListener { openKeyboardAccess() }
         findViewById<View>(R.id.notification_apps).setOnClickListener {
             start(Intent(this, NotificationAppsActivity::class.java), null)
         }

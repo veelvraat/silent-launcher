@@ -22,6 +22,11 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.util.Log
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.LayoutInflater
+import android.view.Menu
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -29,7 +34,10 @@ import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -50,6 +58,8 @@ class MainActivity : Activity(), HomeScreen.Host {
     private lateinit var drawer: View
     private lateinit var search: EditText
     private lateinit var list: RecyclerView
+    private lateinit var switcher: View
+    private lateinit var switcherApps: LinearLayout
 
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor()
@@ -60,6 +70,10 @@ class MainActivity : Activity(), HomeScreen.Host {
     private var tab = PERSONAL
     private var drawerOpen = false
     private var appMenu: PopupMenu? = null
+    private val keys = KeyboardTracker()
+    private var switcherOpen = false
+    private var switchIndex = 0
+    private var switchApps: List<AppEntry> = emptyList()
 
     private var downX = 0f
     private var downY = 0f
@@ -128,6 +142,8 @@ class MainActivity : Activity(), HomeScreen.Host {
         drawer = findViewById(R.id.drawer)
         search = findViewById(R.id.search)
         list = findViewById(R.id.list)
+        switcher = findViewById(R.id.switcher)
+        switcherApps = findViewById(R.id.switcher_apps)
 
         columns = drawerColumns(resources.configuration)
         adapter = DrawerAdapter(
@@ -193,6 +209,17 @@ class MainActivity : Activity(), HomeScreen.Host {
         // The settings screen may have changed it.
         window.hideStatusBar(homeScreen.config.hideStatusBar)
         if (homeScreen.config.themedIcons != themedIcons) reload()
+        registerAllAppsAction(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        visible = true
+    }
+
+    override fun onPause() {
+        visible = false
+        super.onPause()
     }
 
     /** The system does not always recreate the activity for a new size, but the layout depends on it. */
@@ -222,6 +249,8 @@ class MainActivity : Activity(), HomeScreen.Host {
         gestureHandler = null
         appMenu?.dismiss()
         homeScreen.onStop()
+        hideSwitcher()
+        keys.reset()
         // Coming back from an app shows the home screen, not the drawer.
         closeDrawer(animate = false)
     }
@@ -237,8 +266,54 @@ class MainActivity : Activity(), HomeScreen.Host {
     /** The Home button or the system's swipe up, from an app or from the launcher itself. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        goBack()
-        homeScreen.showPage(homeScreen.config.home, animate = hasWindowFocus())
+        setIntent(intent)
+        when (intent.action) {
+            Intent.ACTION_ALL_APPS, ACTION_START_MENU -> toggleStartMenu()
+            ACTION_SWITCH -> stepSwitcher(
+                intent.getBooleanExtra(EXTRA_SWITCH_BACK, false),
+                intent.getBooleanExtra(EXTRA_FROM_APP, false),
+            )
+            ACTION_SWITCH_COMMIT -> commitSwitcher()
+            ACTION_SWITCH_CANCEL -> hideSwitcher()
+            else -> {
+                hideSwitcher()
+                goBack()
+                homeScreen.showPage(homeScreen.config.home, animate = hasWindowFocus())
+            }
+        }
+    }
+
+    /**
+     * Start opens the app list with the search box ready. Alt+Tab moves through apps opened from this launcher.
+     * These keys are handled here when Android delivers them to the launcher.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val press = keys.press(event)
+        if (press.action != KeyAction.NONE) {
+            when (press.action) {
+                KeyAction.START -> toggleStartMenu()
+                KeyAction.SWITCH_FORWARD -> stepSwitcher(back = false, fromApp = false)
+                KeyAction.SWITCH_BACK -> stepSwitcher(back = true, fromApp = false)
+                KeyAction.SWITCH_COMMIT -> commitSwitcher()
+                KeyAction.SWITCH_CANCEL -> hideSwitcher()
+                KeyAction.ESCAPE -> if (switcherOpen) hideSwitcher() else goBack()
+                KeyAction.NONE -> Unit
+            }
+        }
+        return press.used || super.dispatchKeyEvent(event)
+    }
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>?, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data?.add(
+            KeyboardShortcutGroup(
+                getString(R.string.app_name),
+                listOf(
+                    KeyboardShortcutInfo(getString(R.string.open_apps), KeyEvent.KEYCODE_META_LEFT, 0),
+                    KeyboardShortcutInfo(getString(R.string.switch_apps), KeyEvent.KEYCODE_TAB, KeyEvent.META_ALT_ON),
+                ),
+            ),
+        )
     }
 
     @SuppressLint("GestureBackNavigation") // Newer versions use the callback registered in onCreate.
@@ -248,6 +323,10 @@ class MainActivity : Activity(), HomeScreen.Host {
     /** Closes whatever is open, the notifications too, but stays on the same page. */
     private fun goBack() {
         appMenu?.dismiss()
+        if (switcherOpen) {
+            hideSwitcher()
+            return
+        }
         val wasOpen = homeScreen.cancelModes() || drawerOpen
         closeDrawer()
         if (!wasOpen) homeScreen.leaveNotifications()
@@ -403,6 +482,20 @@ class MainActivity : Activity(), HomeScreen.Host {
         }
     }
 
+    /** Start opens the list, or closes it when the search box already has the keys. */
+    private fun toggleStartMenu() {
+        if (switcherOpen) hideSwitcher()
+        if (drawerOpen && search.hasFocus()) closeDrawer() else showStartMenu()
+    }
+
+    private fun showStartMenu() {
+        appMenu?.dismiss()
+        homeScreen.cancelModes()
+        homeScreen.leaveNotifications(animate = false)
+        hideSwitcher()
+        if (drawerOpen) focusSearch() else openDrawer()
+    }
+
     private fun openDrawer() {
         if (drawerOpen) return
         drawerOpen = true
@@ -413,9 +506,89 @@ class MainActivity : Activity(), HomeScreen.Host {
         drawer.translationY = drawer.height / 3f
         drawer.alpha = 0f
         drawer.animate().translationY(0f).alpha(1f).setDuration(180).withEndAction(null).start()
+        focusSearch()
+    }
+
+    /** The search box takes the keys at once, so a hardware keyboard can type the name straight away. */
+    private fun focusSearch() {
+        search.isFocusable = true
+        search.isFocusableInTouchMode = true
         search.requestFocus()
-        if (Build.VERSION.SDK_INT >= 30) search.windowInsetsController?.show(WindowInsets.Type.ime())
+        search.post {
+            if (!drawerOpen || isDestroyed) return@post
+            search.requestFocus()
+        }
+        val hardKeyboard = resources.configuration.keyboard != Configuration.KEYBOARD_NOKEYS &&
+            resources.configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+        if (hardKeyboard) inputMethods().hideSoftInputFromWindow(search.windowToken, 0)
+        else if (Build.VERSION.SDK_INT >= 30) search.windowInsetsController?.show(WindowInsets.Type.ime())
         else inputMethods().showSoftInput(search, 0)
+    }
+
+    private fun recentEntries(): List<AppEntry> {
+        val data = appList ?: return emptyList()
+        val byKey = data.apps.associateBy { it.key }
+        return recentApps.keys().mapNotNull(byKey::get)
+    }
+
+    /**
+     * The first Alt+Tab chooses the previous app: the newest one from the home screen, or the one before
+     * that when another app is in front. Further Tabs move the choice. Releasing Alt opens it.
+     */
+    private fun stepSwitcher(back: Boolean, fromApp: Boolean) {
+        if (!switcherOpen) {
+            switchApps = recentEntries().take(SWITCH_LIMIT)
+            if (switchApps.isEmpty()) return
+            switchIndex = if (fromApp && switchApps.size > 1) 1 else 0
+            if (back) switchIndex = switchApps.lastIndex
+            switcherOpen = true
+            appMenu?.dismiss()
+            homeScreen.cancelModes()
+            closeDrawer(animate = false)
+            showSwitcher()
+        } else if (switchApps.isNotEmpty()) {
+            val count = switchApps.size
+            switchIndex = if (back) (switchIndex - 1 + count) % count else (switchIndex + 1) % count
+            showSwitcher()
+        }
+    }
+
+    private fun showSwitcher() {
+        switcherApps.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+        switchApps.forEachIndexed { index, app ->
+            val item = inflater.inflate(R.layout.item_app, switcherApps, false)
+            item.findViewById<ImageView>(R.id.icon).setImageDrawable(app.icon)
+            item.findViewById<TextView>(R.id.label).text = app.label
+            item.setBackgroundResource(R.drawable.switcher_item)
+            item.isSelected = index == switchIndex
+            item.contentDescription = app.description(this).joinToString()
+            item.setOnClickListener {
+                switchIndex = index
+                commitSwitcher()
+            }
+            val size = (88 * resources.displayMetrics.density).toInt()
+            switcherApps.addView(item, LinearLayout.LayoutParams(size, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        switcher.visibility = View.VISIBLE
+        switcherApps.getChildAt(switchIndex)?.let { chosen ->
+            switcher.post { (switcher as android.widget.HorizontalScrollView).smoothScrollTo(chosen.left, 0) }
+        }
+    }
+
+    private fun commitSwitcher() {
+        if (!switcherOpen) return
+        val app = switchApps.getOrNull(switchIndex)
+        hideSwitcher()
+        if (app != null) launch(app)
+    }
+
+    private fun hideSwitcher() {
+        if (!switcherOpen && switcher.visibility != View.VISIBLE) return
+        switcherOpen = false
+        switchApps = emptyList()
+        switcher.visibility = View.GONE
+        switcherApps.removeAllViews()
     }
 
     private fun closeDrawer() = closeDrawer(animate = true)
@@ -551,8 +724,11 @@ class MainActivity : Activity(), HomeScreen.Host {
         window.drawBehindSystemBars()
     }
 
-    private companion object {
-        const val OPEN_DISTANCE_DP = 24
-        const val CLOSE_DISTANCE_DP = 64
+    companion object {
+        /** The keyboard service uses this to know whether Alt+Tab starts from another app. */
+        @JvmField @Volatile var visible = false
+        private const val OPEN_DISTANCE_DP = 24
+        private const val CLOSE_DISTANCE_DP = 64
+        private const val SWITCH_LIMIT = 8
     }
 }
