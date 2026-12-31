@@ -59,7 +59,8 @@
     <string name="swipe_down">Swipe down to open system notifications</string>
     <string name="keyboard">Keyboard</string>
     <string name="keyboard_access">Keyboard access</string>
-    <string name="keyboard_access_needed">On some tablets Android keeps the Start key and Alt+Tab for itself, and a launcher never sees them. Allow keyboard access so Silent Launcher can open the app list with Start and switch apps with Alt+Tab. This uses the Android accessibility service. Android then passes it every key you press on a hardware keyboard. It reacts only to these shortcuts, never saves or sends any keys, and does not read the screen.</string>
+    <string name="keyboard_access_needed">On some tablets Android keeps the Start key and Alt+Tab for itself, and a launcher never sees them. Allow keyboard access so Silent Launcher can open the app list with Start and switch apps with Alt+Tab. This uses the Android accessibility service. Android then passes it every key you press on a hardware keyboard. It reacts only to these shortcuts, never saves or sends any keys, and does not read the screen. It also learns which app is in front, to list your last apps for Alt+Tab. That list is not sent anywhere.</string>
+    <string name="no_recent_apps">No recent apps yet</string>
     <string name="keyboard_access_agree">Agree and continue</string>
     <string name="switch_apps">Switch apps</string>
     <string name="notification_access">Notification access</string>

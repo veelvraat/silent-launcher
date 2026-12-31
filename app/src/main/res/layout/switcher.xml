@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/switcher" android:layout_width="wrap_content"
+    android:layout_height="wrap_content" android:layout_gravity="center"
+    android:background="@drawable/switcher" android:padding="12dp"
+    android:scrollbars="none" android:visibility="gone">
+    <LinearLayout android:id="@+id/switcher_apps" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:gravity="center_vertical"
+        android:orientation="horizontal" />
+</HorizontalScrollView>

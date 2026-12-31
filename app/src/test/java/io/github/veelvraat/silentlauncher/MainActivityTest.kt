@@ -344,6 +344,7 @@ class MainActivityTest : LauncherTest() {
     }
 
     @Test fun altTabOpensThePreviousApp() {
+        OpenApps.forget()
         start()
         swipe(1200f, 700f)
         search.setText("Mapy")

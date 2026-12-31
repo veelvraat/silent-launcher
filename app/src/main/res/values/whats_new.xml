@@ -2,6 +2,6 @@
 <resources>
     <!-- Clear these lines after an official release. The settings hide What's new when the list is empty. -->
     <string-array name="whats_new">
-        <item>With a keyboard, Start opens the app list and the search box is ready to type in. Alt+Tab switches between apps opened from the launcher. On some tablets, allow keyboard access in the settings first.</item>
+        <item>With a keyboard, Start opens the app list and the search box is ready to type in. Alt+Tab switches between your last apps. On some tablets, allow keyboard access in the settings first.</item>
     </string-array>
 </resources>
