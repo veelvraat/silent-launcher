@@ -94,7 +94,7 @@ class PageLayout(context: Context) : ViewGroup(context) {
         view.findViewById<ImageView>(R.id.icon)?.takeIf { view !is AppWidgetHostView }?.let { icon ->
             val label = view.findViewById<TextView>(R.id.label)
             val labelHeight = if (label.visibility == GONE) 0 else label.lineHeight + (6 * density).toInt()
-            val size = minOf(iconPx, width - (8 * density).toInt(), height - labelHeight).coerceAtLeast(1)
+            val size = iconPxInCell(iconPx, width, height, labelHeight, density)
             icon.layoutParams.width = size
             icon.layoutParams.height = size
             icon.requestLayout()
@@ -144,6 +144,17 @@ class PageLayout(context: Context) : ViewGroup(context) {
 
     private val View.item get() = (layoutParams as Cells).item
 }
+
+/** The icon that fits in one cell, never larger than the size from the settings. */
+fun iconPxInCell(iconPx: Int, width: Int, height: Int, labelHeight: Int, density: Float) =
+    minOf(iconPx, width - (8 * density).toInt(), height - labelHeight).coerceAtLeast(1)
+
+/**
+ * Icons in the drawer follow those on the home screen. The drawer always shows a caption,
+ * so when the home screen does not, the icon is smaller and the caption still fits.
+ */
+fun drawerIconPx(homeIconPx: Int, homeShowsLabels: Boolean, captionPx: Int, maxPx: Int) =
+    (if (homeShowsLabels) homeIconPx else homeIconPx - captionPx).coerceIn(1, maxPx.coerceAtLeast(1))
 
 /** Draws another view, scaled to its own width: page previews and dragged items. */
 @SuppressLint("ViewConstructor")

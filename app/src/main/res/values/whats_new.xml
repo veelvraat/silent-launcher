@@ -3,5 +3,6 @@
     <!-- Clear these lines after an official release. The settings hide What's new when the list is empty. -->
     <string-array name="whats_new">
         <item>With a keyboard, Start opens the app list with the search box ready to type in, and Alt+Tab on the home screen shows the apps opened from the launcher. Some tablets keep these keys for themselves.</item>
+        <item>Icons in the app list follow the size of the icons on the home screen, including after the layout of this screen changes.</item>
     </string-array>
 </resources>

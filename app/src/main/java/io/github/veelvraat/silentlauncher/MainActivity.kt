@@ -99,6 +99,7 @@ class MainActivity : Activity(), HomeScreen.Host {
                 render()
                 homeScreen.addStartApps(startApps)
                 homeScreen.render()
+                applyDrawerIconSize()
             }
         }
     }
@@ -207,6 +208,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         window.hideStatusBar(homeScreen.config.hideStatusBar)
         if (homeScreen.config.themedIcons != themedIcons) reload()
         registerAllAppsAction(this)
+        home.post(::applyDrawerIconSize)
     }
 
     /** The system does not always recreate the activity for a new size, but the layout depends on it. */
@@ -552,7 +554,40 @@ class MainActivity : Activity(), HomeScreen.Host {
         if (search.text.isNotEmpty()) search.setText("") else render()
     }
 
+    /**
+     * The layout of this screen decides how large the icons are, so the drawer follows whenever that layout changes.
+     */
+    private fun applyDrawerIconSize() {
+        val size = drawerIconPx()
+        OpenApps.iconPx = size
+        if (adapter.iconPx == size) return
+        adapter.iconPx = size
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun drawerIconPx(): Int {
+        val density = resources.displayMetrics.density
+        val caption = captionPx()
+        val room = drawerCellPx() - (8 * density).toInt()
+        return drawerIconPx(homeScreen.shownIconPx(), homeScreen.config.showLabels, caption, room)
+    }
+
+    private fun captionPx(): Int {
+        val density = resources.displayMetrics.density
+        val sample = (0 until list.childCount).map(list::getChildAt).firstOrNull { it.findViewById<View>(R.id.label) != null }
+            ?: LayoutInflater.from(this).inflate(R.layout.item_app, list, false)
+        return sample.findViewById<TextView>(R.id.label).lineHeight + (4 * density).toInt()
+    }
+
+    /** Width of one cell in the drawer, or of the whole screen before the list has been laid out. */
+    private fun drawerCellPx(): Int {
+        val width = list.width.takeIf { it > 0 }
+            ?: (resources.displayMetrics.widthPixels - list.paddingLeft - list.paddingRight)
+        return (width / columns).coerceAtLeast(1)
+    }
+
     private fun render() {
+        applyDrawerIconSize()
         val data = appList ?: return
         val query = search.text.toString()
         // As in other launchers, this is how to get to it when it is hidden.

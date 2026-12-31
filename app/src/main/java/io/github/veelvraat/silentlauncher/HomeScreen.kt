@@ -202,6 +202,25 @@ class HomeScreen(private val activity: Activity, private val store: ConfigStore,
 
     private fun showIndicator() = indicator.show(config.pages.size, workspace.currentPage, config.home)
 
+    /** The size of an icon on a page, as [PageLayout] draws it. */
+    fun shownIconPx(): Int {
+        val iconPx = (config.iconSize * density).toInt()
+        if (workspace.pageCount == 0) return iconPx.coerceAtLeast(1)
+        val page = workspace.page(config.home.coerceIn(0, workspace.pageCount - 1))
+        if (page.width == 0 || page.height == 0) return iconPx.coerceAtLeast(1)
+        val labelHeight = if (!config.showLabels) 0 else labelLineHeight() + (6 * density).toInt()
+        return iconPxInCell(iconPx, page.width / config.columns, page.height / config.rows, labelHeight, density)
+    }
+
+    private fun labelLineHeight(): Int {
+        val page = workspace.page(config.home.coerceIn(0, workspace.pageCount - 1))
+        for (i in 0 until page.childCount) {
+            page.getChildAt(i).findViewById<TextView>(R.id.label)?.lineHeight?.takeIf { it > 0 }?.let { return it }
+        }
+        return LayoutInflater.from(activity).inflate(R.layout.item_app, page, false)
+            .findViewById<TextView>(R.id.label).lineHeight
+    }
+
     private fun itemView(label: String): View {
         val view = LayoutInflater.from(activity).inflate(R.layout.item_app, workspace, false)
         (view as LinearLayout).gravity = Gravity.CENTER

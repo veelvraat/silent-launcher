@@ -11,6 +11,9 @@ import android.widget.TextView
 /** The apps that were in front, the newest first, in memory only. */
 object OpenApps {
     var installed: AppList? = null
+
+    /** The same size as in the app list; 0 until the launcher has measured it. */
+    var iconPx = 0
     private var keys: List<String> = emptyList()
 
     fun inFront(key: String) {
@@ -65,11 +68,16 @@ class AppSwitcher(private val view: HorizontalScrollView, private val open: (App
 
     private fun show() {
         val context: Context = view.context
-        val width = (ITEM_DP * context.resources.displayMetrics.density).toInt()
+        val density = context.resources.displayMetrics.density
+        val width = (ITEM_DP * density).toInt()
+        val iconPx = minOf(OpenApps.iconPx, ((ITEM_DP - 8) * density).toInt())
         row.removeAllViews()
         apps.forEachIndexed { index, app ->
             val item = LayoutInflater.from(context).inflate(R.layout.item_app, row, false)
-            item.findViewById<ImageView>(R.id.icon).setImageDrawable(app.icon)
+            item.findViewById<ImageView>(R.id.icon).apply {
+                setImageDrawable(app.icon)
+                if (iconPx > 0) layoutParams = layoutParams.apply { this.width = iconPx; height = iconPx }
+            }
             item.findViewById<TextView>(R.id.label).text = app.label
             item.setBackgroundResource(R.drawable.switcher_item)
             item.contentDescription = app.description(context).joinToString()
