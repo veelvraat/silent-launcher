@@ -1,5 +1,6 @@
 package io.github.veelvraat.silentlauncher
 
+import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.DialogInterface
 import android.os.Looper
@@ -59,6 +60,18 @@ class KeyboardServiceTest : LauncherTest() {
         key(KeyEvent.KEYCODE_ALT_LEFT, down = false)
         assertEquals(3, launcherApps.started.size)
         OpenApps.forget()
+    }
+
+    @Test fun startAndTabOpenTheSystemScreenOfApps() {
+        val service = Robolectric.buildService(KeyboardService::class.java).create().get()
+        fun key(code: Int, down: Boolean = true) = service.onKeyEvent(
+            KeyEvent(0, 0, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code, 0, if (down) KeyEvent.META_META_ON else 0)
+        )
+        key(KeyEvent.KEYCODE_META_LEFT)
+        assertTrue(key(KeyEvent.KEYCODE_TAB))
+        key(KeyEvent.KEYCODE_META_LEFT, down = false)
+        assertEquals(listOf(AccessibilityService.GLOBAL_ACTION_RECENTS), shadowOf(service).globalActionsPerformed)
+        assertNull("the app list stays closed", shadowOf(service).nextStartedActivity)
     }
 
     @Test fun serviceLeavesOtherKeysToTheAppInFront() {

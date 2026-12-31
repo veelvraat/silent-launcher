@@ -99,6 +99,11 @@ class KeyboardService : AccessibilityService() {
         // The Start button of a game controller belongs to the game.
         if (event.isFromSource(InputDevice.SOURCE_GAMEPAD)) return false
         val press = keys.press(event)
+        // Start+Tab: the system's own screen of open apps. Android lets a service open it, but not move in it.
+        if (event.keyCode == KeyEvent.KEYCODE_TAB && event.isMetaPressed && !event.isAltPressed) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) performGlobalAction(GLOBAL_ACTION_RECENTS)
+            return true
+        }
         when (press.action) {
             KeyAction.START -> {
                 hidePanel()
