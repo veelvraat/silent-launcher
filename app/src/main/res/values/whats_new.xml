@@ -4,5 +4,6 @@
     <string-array name="whats_new">
         <item>The arrow on a notification shows its whole text and its buttons, such as Reply or Mark as read. Its options are there too, or touch and hold it. A button at the top expands or collapses all.</item>
         <item>With a keyboard, Start opens the app list and the search box is ready to type in. Alt+Tab switches between apps opened from the launcher. On some tablets, allow keyboard access in the settings first.</item>
+        <item>Icons in the app list follow the size of the icons on the home screen, including after the layout of this screen changes.</item>
     </string-array>
 </resources>
