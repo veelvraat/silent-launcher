@@ -4,7 +4,7 @@ A very minimalistic and simple launcher for Android. How it works, with pictures
 Swipe up on the home screen to open the app drawer: a focused search box, two rows of
 recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically. Swipe down to open the system notifications; the settings can turn this off.
 
-With a keyboard, the Start key (or Search) opens the same app list, and the search box takes the keys at once. Start again closes it. Alt+Tab moves through the apps opened from this launcher; keep Alt held and press Tab to choose, then release Alt to open it. Shift+Alt+Tab goes the other way, and Escape closes the list. On some tablets Android keeps Start and Alt+Tab for itself: allow keyboard access in the settings, and the launcher then sees only those keys and does not read the screen.
+With a keyboard, the Start key (or Search) opens the same app list, and the search box takes the keys at once. Start again closes it. Alt+Tab moves through the apps opened from this launcher; keep Alt held and press Tab to choose, then release Alt to open it. Shift+Alt+Tab goes the other way, and Escape closes the list. On some tablets Android keeps Start and Alt+Tab for itself: allow keyboard access in the settings, and the launcher then reacts only to these shortcuts, saves no keys and does not read the screen.
 
 On the first start, the home screen gets the phone, messages, browser and camera apps and a card with the gestures.
 When another launcher is the default one, the card and the settings have a button to change that.

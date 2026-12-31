@@ -3,6 +3,7 @@ package io.github.veelvraat.silentlauncher
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.PendingIntent
 import android.app.RemoteAction
 import android.content.ComponentName
@@ -12,6 +13,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
@@ -151,8 +153,19 @@ fun Context.keyboardAccessAllowed(): Boolean =
     Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         .split(':').any { ComponentName.unflattenFromString(it)?.packageName == packageName }
 
+/** Google Play requires the app itself to explain this access and get a consent before the system screen. */
+fun Activity.askForKeyboardAccess() {
+    if (keyboardAccessAllowed()) return openKeyboardAccess()
+    AlertDialog.Builder(this)
+        .setTitle(R.string.keyboard_access)
+        .setMessage(R.string.keyboard_access_needed)
+        .setPositiveButton(R.string.keyboard_access_agree) { _, _ -> openKeyboardAccess() }
+        .setNegativeButton(android.R.string.cancel, null)
+        .show()
+}
+
 /** Opens the system screen where the user allows the keyboard service. */
-fun Activity.openKeyboardAccess() {
+private fun Activity.openKeyboardAccess() {
     try {
         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     } catch (_: android.content.ActivityNotFoundException) {
@@ -162,16 +175,20 @@ fun Activity.openKeyboardAccess() {
 
 /**
  * Sees Start and Alt+Tab even when Android or another app would keep them.
- * It does not read the screen: the only events it uses are those two shortcuts.
+ * Android passes it all keys, but it uses only those of these shortcuts, and it does not read the screen.
  */
-class KeyboardService : AccessibilityService() {
+open class KeyboardService : AccessibilityService() {
     private val keys = KeyboardTracker()
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        // The Start button of a game controller belongs to the game.
+        if (event.isFromSource(InputDevice.SOURCE_GAMEPAD)) return false
         val press = keys.press(event)
+        // Outside the launcher, Escape is for the app in front.
+        if (press.action == KeyAction.ESCAPE) return false
         if (press.action != KeyAction.NONE) deliver(press.action)
         return press.used
     }

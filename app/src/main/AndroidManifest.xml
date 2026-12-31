@@ -93,7 +93,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Sees the Start key and Alt+Tab. It does not read the screen. Works only after the user allows it. -->
+        <!-- For the Start key and Alt+Tab. It does not read the screen. Works only after the user allows it. -->
         <service
             android:name=".KeyboardService"
             android:exported="true"

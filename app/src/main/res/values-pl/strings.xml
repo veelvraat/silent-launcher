@@ -58,7 +58,8 @@
     <string name="swipe_down">Przeciągnięcie w dół otwiera powiadomienia systemu</string>
     <string name="keyboard">Klawiatura</string>
     <string name="keyboard_access">Dostęp do klawiatury</string>
-    <string name="keyboard_access_needed">Na części tabletów Android zatrzymuje klawisz Start i Alt+Tab u siebie i launcher ich nie widzi. Zezwól na dostęp do klawiatury, aby Silent Launcher otwierał listę aplikacji klawiszem Start i przełączał aplikacje przez Alt+Tab. Nie czyta ekranu i korzysta tylko z tych klawiszy.</string>
+    <string name="keyboard_access_needed">Na części tabletów Android zatrzymuje klawisz Start i Alt+Tab u siebie i launcher ich nie widzi. Zezwól na dostęp do klawiatury, aby Silent Launcher otwierał listę aplikacji klawiszem Start i przełączał aplikacje przez Alt+Tab. Służy do tego usługa ułatwień dostępu Androida. Android przekazuje jej wtedy każdy klawisz naciśnięty na fizycznej klawiaturze. Usługa reaguje tylko na te skróty, nigdy nie zapisuje ani nie wysyła klawiszy i nie czyta ekranu.</string>
+    <string name="keyboard_access_agree">Zgadzam się, dalej</string>
     <string name="switch_apps">Przełącz aplikacje</string>
     <string name="notification_access">Dostęp do powiadomień</string>
     <string name="notification_access_needed">Aby pokazywać tu powiadomienia, a ich liczbę na ikonach aplikacji, Silent Launcher potrzebuje dostępu do powiadomień. Powiadomienia nie są zapisywane i nie opuszczają tego urządzenia.</string>
