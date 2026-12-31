@@ -343,7 +343,15 @@ class MainActivityTest : LauncherTest() {
         assertTrue(search.isFocused)
     }
 
+    @Test fun startKeyCanStartTheLauncher() {
+        controller = Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_ALL_APPS)).setup()
+        idle()
+        assertTrue(drawerVisible)
+        assertTrue(search.isFocused)
+    }
+
     @Test fun altTabOpensThePreviousApp() {
+        OpenApps.forget()
         start()
         swipe(1200f, 700f)
         search.setText("Mapy")

@@ -1,19 +1,14 @@
 package io.github.veelvraat.silentlauncher
 
-import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.PendingIntent
 import android.app.RemoteAction
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
-import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
-import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 
 /** What a hardware key asks the launcher to do. */
@@ -108,13 +103,8 @@ class KeyboardTracker {
 
 data class KeyPress(val action: KeyAction, val used: Boolean)
 
-/** Opens the app list, also from the system's all-apps action and from the keyboard service. */
+/** Opens the app list, also from the system's all-apps action. */
 const val ACTION_START_MENU = "io.github.veelvraat.silentlauncher.START_MENU"
-const val ACTION_SWITCH = "io.github.veelvraat.silentlauncher.SWITCH"
-const val ACTION_SWITCH_COMMIT = "io.github.veelvraat.silentlauncher.SWITCH_COMMIT"
-const val ACTION_SWITCH_CANCEL = "io.github.veelvraat.silentlauncher.SWITCH_CANCEL"
-const val EXTRA_SWITCH_BACK = "back"
-const val EXTRA_FROM_APP = "from_app"
 
 fun launcherKeyIntent(context: Context, action: String) =
     Intent(context, MainActivity::class.java).setAction(action)
@@ -145,52 +135,3 @@ fun registerAllAppsAction(context: Context) {
 }
 
 private const val ALL_APPS_ACTION = 14 // AccessibilityService.GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS
-
-/** True when the user has allowed the keyboard service. */
-fun Context.keyboardAccessAllowed(): Boolean =
-    Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-        .split(':').any { ComponentName.unflattenFromString(it)?.packageName == packageName }
-
-/** Opens the system screen where the user allows the keyboard service. */
-fun Activity.openKeyboardAccess() {
-    try {
-        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-    } catch (_: android.content.ActivityNotFoundException) {
-        toast(R.string.launch_failed)
-    }
-}
-
-/**
- * Sees Start and Alt+Tab even when Android or another app would keep them.
- * It does not read the screen: the only events it uses are those two shortcuts.
- */
-class KeyboardService : AccessibilityService() {
-    private val keys = KeyboardTracker()
-
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
-    override fun onInterrupt() = Unit
-
-    override fun onKeyEvent(event: KeyEvent): Boolean {
-        val press = keys.press(event)
-        if (press.action != KeyAction.NONE) deliver(press.action)
-        return press.used
-    }
-
-    private fun deliver(action: KeyAction) {
-        val intent = when (action) {
-            KeyAction.START -> launcherKeyIntent(this, ACTION_START_MENU)
-            KeyAction.SWITCH_FORWARD -> launcherKeyIntent(this, ACTION_SWITCH)
-                .putExtra(EXTRA_SWITCH_BACK, false).putExtra(EXTRA_FROM_APP, !MainActivity.visible)
-            KeyAction.SWITCH_BACK -> launcherKeyIntent(this, ACTION_SWITCH)
-                .putExtra(EXTRA_SWITCH_BACK, true).putExtra(EXTRA_FROM_APP, !MainActivity.visible)
-            KeyAction.SWITCH_COMMIT -> launcherKeyIntent(this, ACTION_SWITCH_COMMIT)
-            KeyAction.SWITCH_CANCEL -> launcherKeyIntent(this, ACTION_SWITCH_CANCEL)
-            else -> return
-        }
-        try {
-            startActivity(intent)
-        } catch (e: RuntimeException) {
-            Log.w("SilentLauncher", "Cannot open the launcher from the keyboard", e)
-        }
-    }
-}

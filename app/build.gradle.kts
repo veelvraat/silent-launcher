@@ -9,6 +9,10 @@ plugins {
 val keystoreFile = rootProject.file("keystore.properties")
 val keystore = Properties().apply { if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) } }
 
+// The day (yymmdd) and the number of the release on that day, from 1 to 99.
+val releaseDate = 261231
+val releaseOfDay = 2
+
 android {
     namespace = "io.github.veelvraat.silentlauncher"
     compileSdk = 36
@@ -16,8 +20,9 @@ android {
         applicationId = "io.github.veelvraat.silentlauncher"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.14"
+        // 26123102 for 0.1.261231.2, so a later day or number is always higher.
+        versionCode = releaseDate * 100 + releaseOfDay
+        versionName = "0.1.$releaseDate.$releaseOfDay"
     }
     signingConfigs {
         if (keystoreFile.exists()) create("release") {

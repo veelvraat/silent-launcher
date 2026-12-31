@@ -236,20 +236,15 @@ class HomeScreenTest : LauncherTest() {
 
     @Test fun settingsOpenWhatsNew() {
         val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        val numbers = settings.findViewById<View>(R.id.version_numbers)
-        assertEquals(View.GONE, numbers.visibility)
-        settings.findViewById<View>(R.id.version).performClick()
-        assertEquals(View.VISIBLE, numbers.visibility)
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        assertEquals("Nazwa wersji: ${info.versionName}", settings.findViewById<TextView>(R.id.version_name).text)
-        assertEquals("Kod wersji: ${info.versionCode}", settings.findViewById<TextView>(R.id.version_code).text)
-        settings.findViewById<View>(R.id.version).performClick()
-        assertEquals(View.GONE, numbers.visibility)
+        assertEquals("Wersja: ${info.versionName}", settings.findViewById<TextView>(R.id.version).text.toString())
+        val (day, number) = Regex("""0\.1\.(\d{6})\.(\d+).*""").matchEntire(info.versionName!!)!!.destructured
+        assertEquals(day.toInt() * 100 + number.toInt(), info.versionCode)
         val row = settings.findViewById<TextView>(R.id.whats_new)
         assertEquals(View.VISIBLE, row.visibility)
         assertEquals("Co nowego", row.text)
         val system = settings.findViewById<View>(R.id.guide).parent as android.view.ViewGroup
-        assertTrue(system.indexOfChild(row) > system.indexOfChild(settings.findViewById(R.id.version_numbers)))
+        assertTrue(system.indexOfChild(row) > system.indexOfChild(settings.findViewById(R.id.version)))
         row.performClick()
         assertEquals(WhatsNewActivity::class.java.name, shadowOf(settings).nextStartedActivity.component!!.className)
         val screen = Robolectric.buildActivity(WhatsNewActivity::class.java).setup().get()

@@ -2,8 +2,7 @@
 <resources>
     <!-- Wyczyść te linie po oficjalnym wydaniu. Ustawienia ukrywają Co nowego, gdy lista jest pusta. -->
     <string-array name="whats_new">
-        <item>Strzałka na powiadomieniu pokazuje cały tekst i przyciski, np. Odpowiedz lub Oznacz jako przeczytane. Tam są też opcje; otwiera je również przytrzymanie powiadomienia. Przycisk u góry rozwija lub zwija wszystkie.</item>
-        <item>Z klawiaturą klawisz Start otwiera listę aplikacji, a pole wyszukiwania jest od razu gotowe do pisania. Alt+Tab przełącza aplikacje otwarte z launchera. Na części tabletów trzeba najpierw zezwolić na dostęp do klawiatury w ustawieniach.</item>
+        <item>Z klawiaturą klawisz Start otwiera listę aplikacji z polem wyszukiwania gotowym do pisania, a Alt+Tab na ekranie głównym pokazuje aplikacje otwarte z launchera. Niektóre tablety zatrzymują te klawisze dla siebie.</item>
         <item>Ikony na liście aplikacji mają taki rozmiar jak ikony na ekranie głównym, także po zmianie układu tego ekranu.</item>
     </string-array>
 </resources>
