@@ -51,11 +51,8 @@ android {
     }
 }
 
-// Only for internal app sharing; it can be installed next to the official version.
-android.defaultConfig {
-    applicationIdSuffix = ".internal"
-    versionNameSuffix = "-internal"
-}
+// The application ID stays the same: internal app sharing takes only apps that are in Play Console.
+android.defaultConfig.versionNameSuffix = "-internal"
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
