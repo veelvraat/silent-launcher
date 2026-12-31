@@ -236,20 +236,15 @@ class HomeScreenTest : LauncherTest() {
 
     @Test fun settingsOpenWhatsNew() {
         val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        val numbers = settings.findViewById<View>(R.id.version_numbers)
-        assertEquals(View.GONE, numbers.visibility)
-        settings.findViewById<View>(R.id.version).performClick()
-        assertEquals(View.VISIBLE, numbers.visibility)
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        assertEquals("Nazwa wersji: ${info.versionName}", settings.findViewById<TextView>(R.id.version_name).text)
-        assertEquals("Kod wersji: ${info.versionCode}", settings.findViewById<TextView>(R.id.version_code).text)
-        settings.findViewById<View>(R.id.version).performClick()
-        assertEquals(View.GONE, numbers.visibility)
+        assertEquals("Wersja: ${info.versionName}", settings.findViewById<TextView>(R.id.version).text.toString())
+        val (day, number) = Regex("""0\.1\.(\d{6})\.(\d+).*""").matchEntire(info.versionName!!)!!.destructured
+        assertEquals(day.toInt() * 100 + number.toInt(), info.versionCode)
         val row = settings.findViewById<TextView>(R.id.whats_new)
         assertEquals(View.VISIBLE, row.visibility)
         assertEquals("Co nowego", row.text)
         val system = settings.findViewById<View>(R.id.guide).parent as android.view.ViewGroup
-        assertTrue(system.indexOfChild(row) > system.indexOfChild(settings.findViewById(R.id.version_numbers)))
+        assertTrue(system.indexOfChild(row) > system.indexOfChild(settings.findViewById(R.id.version)))
         row.performClick()
         assertEquals(WhatsNewActivity::class.java.name, shadowOf(settings).nextStartedActivity.component!!.className)
         val screen = Robolectric.buildActivity(WhatsNewActivity::class.java).setup().get()
@@ -1095,6 +1090,69 @@ class HomeScreenTest : LauncherTest() {
         val icon = workspace.current().getChildAt(0)
         assertEquals(View.GONE, icon.findViewById<View>(R.id.label).visibility)
         assertEquals(104, icon.findViewById<View>(R.id.icon).width) // 52 dp at 2x.
+    }
+
+    private fun drawerIcon(): View {
+        swipe(1200f, 700f)
+        return (0 until list.childCount).map(list::getChildAt)
+            .first { it.findViewById<View>(R.id.icon) != null }
+            .findViewById(R.id.icon)
+    }
+
+    private fun homeIcon() = workspace.current().getChildAt(0).findViewById<View>(R.id.icon)
+
+    @Test fun drawerIconsMatchTheHomeScreen() {
+        startWith(listOf(app("Mapy", 0, 0)))
+        val home = homeIcon().width
+        assertEquals(96, home) // 48 dp at 2x.
+        assertEquals(home, drawerIcon().width)
+    }
+
+    @Test fun drawerIconsFollowTheHomeScreenSize() {
+        startWith(listOf(app("Mapy", 0, 0)))
+        controller.pause().stop()
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        settings.findViewById<SeekBar>(R.id.icon_size).progress = 0
+        controller.restart().start().resume()
+        idle()
+        assertEquals(64, homeIcon().width) // 32 dp at 2x.
+        assertEquals(64, drawerIcon().width)
+    }
+
+    @Test fun drawerIconsLeaveRoomForACaptionWhenTheHomeScreenHasNone() {
+        startWith(listOf(app("Mapy", 0, 0)))
+        controller.pause().stop()
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        settings.findViewById<Switch>(R.id.show_labels).isChecked = false
+        controller.restart().start().resume()
+        idle()
+        val home = homeIcon()
+        val drawer = drawerIcon()
+        val caption = (drawer.parent as View).findViewById<TextView>(R.id.label).lineHeight +
+            (4 * activity.resources.displayMetrics.density).toInt()
+        assertTrue(drawer.width < home.width)
+        assertEquals(home.width, drawer.width + caption)
+    }
+
+    @Test fun drawerIconsFollowTheLayoutOfThisScreen() {
+        startWith(listOf(app("Mapy", 0, 0)))
+        store.save(config.copy(iconSize = 36))
+        RuntimeEnvironment.setQualifiers("+w900dp-h820dp-land")
+        val unfolded = context.currentScreen()
+        RuntimeEnvironment.setQualifiers("pl-rPL-w411dp-h891dp-xhdpi")
+        store.update { layouts ->
+            layouts.with(store.screen, config.copy(iconSize = 36))
+                .with(unfolded, layouts.forScreen(unfolded).copy(iconSize = 60))
+        }
+        controller.restart().start().resume()
+        idle()
+        assertEquals(72, homeIcon().width)
+        assertEquals(72, drawerIcon().width)
+        swipe(700f, 1200f) // Close the drawer.
+        unfold()
+        idle()
+        assertEquals(120, homeIcon().width)
+        assertEquals(120, drawerIcon().width)
     }
 
     @Test fun iconsTakeTheColorsOfTheWallpaper() {

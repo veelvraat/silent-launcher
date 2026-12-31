@@ -3,5 +3,6 @@
     <!-- Clear these lines after an official release. The settings hide What's new when the list is empty. -->
     <string-array name="whats_new">
         <item>With a keyboard, Start opens the app list and the search box is ready to type in. Alt+Tab switches between your last apps, and Start+Tab opens the system screen of open apps. On some tablets, allow keyboard access in the settings first.</item>
+        <item>Icons in the app list follow the size of the icons on the home screen, including after the layout of this screen changes.</item>
     </string-array>
 </resources>

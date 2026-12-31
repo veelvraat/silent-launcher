@@ -80,17 +80,10 @@ class SettingsActivity : Activity() {
         super.onDestroy()
     }
 
-    /** The numbers stay hidden until Version is tapped. */
-    @Suppress("DEPRECATION")
+    /** Always visible, to give it when reporting a problem. */
     private fun showVersion() {
-        val info = packageManager.getPackageInfo(packageName, 0)
-        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-        findViewById<TextView>(R.id.version_name).text = getString(R.string.version_name, info.versionName)
-        findViewById<TextView>(R.id.version_code).text = getString(R.string.version_code, code)
-        val numbers = findViewById<View>(R.id.version_numbers)
-        findViewById<View>(R.id.version).setOnClickListener {
-            numbers.visibility = if (numbers.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
+        val name = packageManager.getPackageInfo(packageName, 0).versionName
+        findViewById<TextView>(R.id.version).text = getString(R.string.version, name)
     }
 
     private fun start(intent: Intent, request: Int?) = try {

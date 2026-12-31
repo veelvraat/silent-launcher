@@ -3,5 +3,6 @@
     <!-- Wyczyść te linie po oficjalnym wydaniu. Ustawienia ukrywają Co nowego, gdy lista jest pusta. -->
     <string-array name="whats_new">
         <item>Z klawiaturą klawisz Start otwiera listę aplikacji, a pole wyszukiwania jest od razu gotowe do pisania. Alt+Tab przełącza ostatnie aplikacje, a Start+Tab otwiera systemowy ekran otwartych aplikacji. Na części tabletów trzeba najpierw zezwolić na dostęp do klawiatury w ustawieniach.</item>
+        <item>Ikony na liście aplikacji mają taki rozmiar jak ikony na ekranie głównym, także po zmianie układu tego ekranu.</item>
     </string-array>
 </resources>

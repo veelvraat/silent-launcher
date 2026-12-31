@@ -125,9 +125,7 @@
     <string name="welcome_right">Przeciągnij w prawo: Twoje powiadomienia</string>
     <string name="welcome_down">Przeciągnij w dół: powiadomienia systemu</string>
     <string name="welcome_hold">Przytrzymaj puste miejsce: strony, widżety i ustawienia</string>
-    <string name="version">Wersja</string>
-    <string name="version_name">Nazwa wersji: %1$s</string>
-    <string name="version_code">Kod wersji: %1$d</string>
+    <string name="version">Wersja: %1$s</string>
     <string name="whats_new">Co nowego</string>
     <string name="guide">Jak to działa</string>
     <string name="close">Zamknij</string>

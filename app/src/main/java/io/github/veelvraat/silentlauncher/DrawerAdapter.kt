@@ -33,6 +33,7 @@ class DrawerAdapter(
     /** null is the tabs row. */
     private var rows: List<AppEntry?> = emptyList()
     private var tabs = DrawerTabs()
+    var iconPx = 0
 
     val spans = object : GridLayoutManager.SpanSizeLookup() {
         override fun getSpanSize(position: Int) = if (rows[position] == null) columns else 1
@@ -62,7 +63,10 @@ class DrawerAdapter(
             bindTabs(view)
             return
         }
-        view.findViewById<ImageView>(R.id.icon).setImageDrawable(app.icon)
+        view.findViewById<ImageView>(R.id.icon).apply {
+            setImageDrawable(app.icon)
+            if (iconPx > 0) layoutParams = layoutParams.apply { width = iconPx; height = iconPx }
+        }
         view.findViewById<TextView>(R.id.label).text = app.label
         view.alpha = if (app.isPaused) PAUSED_ALPHA else 1f
         view.contentDescription = app.description(view.context).joinToString()
