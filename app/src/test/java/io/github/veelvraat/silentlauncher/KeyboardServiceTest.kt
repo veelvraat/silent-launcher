@@ -62,6 +62,22 @@ class KeyboardServiceTest : LauncherTest() {
         OpenApps.forget()
     }
 
+    @Test fun remembersAppsSeenBeforeTheListIsLoaded() {
+        OpenApps.forget()
+        start()
+        val apps = OpenApps.installed
+        OpenApps.installed = null
+        val service = Robolectric.buildService(KeyboardService::class.java).create().get()
+        fun front(app: String) = service.onAccessibilityEvent(
+            AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED).apply { packageName = app }
+        )
+        front("app.mapy")
+        OpenApps.installed = apps
+        front("app.radio")
+        assertEquals(listOf("Radio", "Mapy"), OpenApps.list(RecentApps(context)).map { it.label })
+        OpenApps.forget()
+    }
+
     @Test fun startAndTabOpenTheSystemScreenOfApps() {
         val service = Robolectric.buildService(KeyboardService::class.java).create().get()
         fun key(code: Int, down: Boolean = true) = service.onKeyEvent(

@@ -58,6 +58,9 @@ class KeyboardService : AccessibilityService() {
     private val keys = KeyboardTracker()
     private val recentApps by lazy { RecentApps(this) }
     private var launcherInFront = false
+
+    /** Packages that came to the front before the list of apps was loaded. */
+    private var early: List<String> = emptyList()
     private var switcher: AppSwitcher? = null
     private var panel: HorizontalScrollView? = null
 
@@ -66,7 +69,10 @@ class KeyboardService : AccessibilityService() {
         val main = Handler(mainLooper)
         thread {
             val apps = AppRepository(this).load(ConfigStore(this).load().themedIcons)
-            main.post { if (OpenApps.installed == null) OpenApps.installed = apps }
+            main.post {
+                if (OpenApps.installed == null) OpenApps.installed = apps
+                rememberEarly()
+            }
         }
     }
 
@@ -85,6 +91,16 @@ class KeyboardService : AccessibilityService() {
             if (event.className?.endsWith("Activity") == true) launcherInFront = true
             return
         }
+        early = early + name
+        if (OpenApps.installed != null) rememberEarly()
+    }
+
+    private fun rememberEarly() {
+        early.forEach(::remember)
+        early = emptyList()
+    }
+
+    private fun remember(name: String) {
         // Android does not tell the profile, so of a personal and a work app it is the one opened last.
         val order = OpenApps.list(recentApps).map { it.key }
         val app = OpenApps.installed?.apps.orEmpty().filter { it.component.packageName == name && it.profile != PRIVATE }
