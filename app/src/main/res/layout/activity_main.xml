@@ -86,4 +86,13 @@
 
     <FrameLayout android:id="@+id/drag_layer" android:layout_width="match_parent"
         android:layout_height="match_parent" />
+
+    <HorizontalScrollView android:id="@+id/switcher" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:layout_gravity="center"
+        android:background="@drawable/switcher" android:padding="12dp"
+        android:scrollbars="none" android:visibility="gone">
+        <LinearLayout android:id="@+id/switcher_apps" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
 </FrameLayout>

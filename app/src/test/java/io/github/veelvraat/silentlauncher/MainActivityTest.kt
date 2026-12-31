@@ -2,6 +2,7 @@ package io.github.veelvraat.silentlauncher
 
 import android.content.ComponentName
 import android.content.Intent
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -306,6 +307,67 @@ class MainActivityTest : LauncherTest() {
         val expected = (listOf("Poczta, Praca") + personalNames.reversed()).take(2 * columns)
         assertEquals(expected, rows().takeWhile { it != "|" })
         screenshot("drawer")
+    }
+
+    private fun key(code: Int, down: Boolean = true, meta: Int = 0) {
+        val action = if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
+        activity.dispatchKeyEvent(KeyEvent(0, 0, action, code, 0, meta))
+    }
+
+    @Test fun startKeyOpensDrawerWithFocusedSearchAndStartAgainClosesIt() {
+        start()
+        key(KeyEvent.KEYCODE_META_LEFT)
+        key(KeyEvent.KEYCODE_META_LEFT, down = false)
+        idle()
+        assertTrue(drawerVisible)
+        assertTrue(search.isFocused)
+        key(KeyEvent.KEYCODE_META_LEFT)
+        key(KeyEvent.KEYCODE_META_LEFT, down = false)
+        idle()
+        assertFalse(drawerVisible)
+
+        key(KeyEvent.KEYCODE_SEARCH)
+        idle()
+        assertTrue(drawerVisible)
+        assertTrue(search.isFocused)
+        key(KeyEvent.KEYCODE_ESCAPE)
+        idle()
+        assertFalse(drawerVisible)
+    }
+
+    @Test fun allAppsIntentOpensDrawerWithFocusedSearch() {
+        start()
+        controller.newIntent(Intent(Intent.ACTION_ALL_APPS))
+        idle()
+        assertTrue(drawerVisible)
+        assertTrue(search.isFocused)
+    }
+
+    @Test fun altTabOpensThePreviousApp() {
+        start()
+        swipe(1200f, 700f)
+        search.setText("Mapy")
+        search.onEditorAction(EditorInfo.IME_ACTION_GO)
+        search.setText("Zegar")
+        search.onEditorAction(EditorInfo.IME_ACTION_GO)
+        idle()
+        assertEquals(2, launcherApps.started.size)
+
+        key(KeyEvent.KEYCODE_ALT_LEFT, meta = KeyEvent.META_ALT_ON)
+        key(KeyEvent.KEYCODE_TAB, meta = KeyEvent.META_ALT_ON)
+        idle()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.switcher).visibility)
+        key(KeyEvent.KEYCODE_TAB, down = false, meta = KeyEvent.META_ALT_ON)
+        key(KeyEvent.KEYCODE_ALT_LEFT, down = false)
+        idle()
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.switcher).visibility)
+        assertEquals("app.zegar", launcherApps.started.last().first.packageName)
+
+        key(KeyEvent.KEYCODE_TAB, meta = KeyEvent.META_ALT_ON)
+        key(KeyEvent.KEYCODE_TAB, meta = KeyEvent.META_ALT_ON)
+        key(KeyEvent.KEYCODE_ALT_LEFT, down = false)
+        idle()
+        assertEquals("app.mapy", launcherApps.started.last().first.packageName)
     }
 
     @Test fun typingFiltersBothProfilesAndTapLaunches() {

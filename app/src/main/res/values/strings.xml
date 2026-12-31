@@ -57,6 +57,10 @@
     <string name="notifications">Notifications</string>
     <string name="no_notifications">No notifications</string>
     <string name="swipe_down">Swipe down to open system notifications</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="keyboard_access">Keyboard access</string>
+    <string name="keyboard_access_needed">On some tablets Android keeps the Start key and Alt+Tab for itself, and a launcher never sees them. Allow keyboard access so Silent Launcher can open the app list with Start and switch apps with Alt+Tab. It does not read the screen, and it uses only those keys.</string>
+    <string name="switch_apps">Switch apps</string>
     <string name="notification_access">Notification access</string>
     <string name="notification_access_needed">To show notifications here and their number on app icons, Silent Launcher needs notification access. Notifications are never stored and never leave this device.</string>
     <string name="notification_access_allow">Allow access</string>

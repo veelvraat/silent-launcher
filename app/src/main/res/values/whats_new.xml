@@ -3,5 +3,6 @@
     <!-- Clear these lines after an official release. The settings hide What's new when the list is empty. -->
     <string-array name="whats_new">
         <item>The arrow on a notification shows its whole text and its buttons, such as Reply or Mark as read. Its options are there too, or touch and hold it. A button at the top expands or collapses all.</item>
+        <item>With a keyboard, Start opens the app list and the search box is ready to type in. Alt+Tab switches between apps opened from the launcher. On some tablets, allow keyboard access in the settings first.</item>
     </string-array>
 </resources>

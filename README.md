@@ -4,6 +4,8 @@ A very minimalistic and simple launcher for Android. How it works, with pictures
 Swipe up on the home screen to open the app drawer: a focused search box, two rows of
 recent apps (started from this launcher), and Personal / Work tabs sorted alphabetically. Swipe down to open the system notifications; the settings can turn this off.
 
+With a keyboard, the Start key (or Search) opens the same app list, and the search box takes the keys at once. Start again closes it. Alt+Tab moves through the apps opened from this launcher; keep Alt held and press Tab to choose, then release Alt to open it. Shift+Alt+Tab goes the other way, and Escape closes the list. On some tablets Android keeps Start and Alt+Tab for itself: allow keyboard access in the settings, and the launcher then sees only those keys and does not read the screen.
+
 On the first start, the home screen gets the phone, messages, browser and camera apps and a card with the gestures.
 When another launcher is the default one, the card and the settings have a button to change that.
 The card stays until it is closed; the settings have a link to the same guide.
@@ -49,8 +51,8 @@ Home screens:
   The settings show the version numbers under Version, collapsed until that row is opened.
   What's new below them lists the short user-visible changes since the last named version.
 
-No network access. The only permission to allow is the optional notification access, and notifications
-are kept in memory only. If Android blocks it for an app installed from an APK file, first choose "Allow
+No network access. The permissions to allow are optional: notification access, and keyboard access for
+the Start key and Alt+Tab on devices that keep those keys from the launcher. Notifications are kept in memory only. If Android blocks it for an app installed from an APK file, first choose "Allow
 restricted settings" in the menu of the launcher's app info screen.
 
 English and Polish; to add a language, translate `app/src/main/res/values/strings.xml` into
