@@ -45,7 +45,8 @@ Home screens:
   each one to connect it.
 - The settings can make the launcher add each app that you install to the first free place, on all screens. This is off by
   default, and it waits while the layout is locked.
-- The settings lock the layout, change the grid, icon labels and icon size, hide the status bar,
+- The settings lock the layout, change the grid, icon labels and icon size, hide the status bar
+  (the home screen then shows the time, the battery, and Wi-Fi, mobile data and Bluetooth when they are on),
   show icons in the colors of the wallpaper (Android 13 and newer; apps without such an icon keep their own),
   and export or import everything as JSON. The launcher's app info screen has a link to them, too.
   The settings show the version number, to give when reporting a problem.
