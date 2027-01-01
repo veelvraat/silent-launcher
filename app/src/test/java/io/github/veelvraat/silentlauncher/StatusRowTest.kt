@@ -2,6 +2,8 @@ package io.github.veelvraat.silentlauncher
 
 import android.bluetooth.BluetoothManager
 import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
@@ -10,12 +12,14 @@ import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.Switch
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
+import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 
 class StatusRowTest : LauncherTest() {
@@ -109,6 +113,70 @@ class StatusRowTest : LauncherTest() {
         connect(false)
         activity.onWindowFocusChanged(true)
         assertEquals("only with mobile data on", View.GONE, label.visibility)
+    }
+
+    @Test fun showsTheNameOfBluetoothHeadphones() {
+        hideStatusBar()
+        ConfigStore(context).let { store -> store.save(store.load().copy(bluetoothName = true)) }
+        connect(true)
+        start()
+        val icon = activity.findViewById<StatusIcon>(R.id.status_bluetooth)
+        val name = activity.findViewById<TextView>(R.id.status_bluetooth_name)
+        val audio = shadowOf(context.getSystemService(AudioManager::class.java))
+        fun outputs(vararg devices: Pair<Int, String>) {
+            audio.setOutputDevices(devices.map { (type, product) ->
+                mock(AudioDeviceInfo::class.java).also {
+                    `when`(it.type).thenReturn(type)
+                    `when`(it.productName).thenReturn(product)
+                }
+            })
+            activity.onWindowFocusChanged(true)
+            idle()
+        }
+        outputs(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER to Build.MODEL)
+        assertEquals("dim without a device", 0, icon.level)
+        assertEquals(View.INVISIBLE, name.visibility)
+
+        // One pair of headphones can be there twice, for music and for calls.
+        outputs(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP to "Słuchawki Ani", AudioDeviceInfo.TYPE_BLUETOOTH_SCO to "Słuchawki Ani")
+        assertTrue(icon.level > 0)
+        assertEquals("Słuchawki Ani", name.text.toString())
+        assertEquals(View.VISIBLE, name.visibility)
+        assertTrue(name.left >= icon.right && name.right <= activity.findViewById<View>(R.id.status_battery).left)
+        screenshot("status-row-bluetooth")
+
+        outputs(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP to "Bardzo długa nazwa głośnika, która nie mieści się na tym pasku")
+        assertEquals("moves instead of taking more space", 1, name.lineCount)
+        assertTrue(name.right <= activity.findViewById<View>(R.id.status_battery).left)
+        screenshot("status-row-bluetooth-long")
+
+        outputs(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP to Build.MODEL)
+        assertTrue(icon.level > 0)
+        assertEquals("the name of the phone says nothing", View.INVISIBLE, name.visibility)
+        outputs()
+        assertEquals(0, icon.level)
+
+        // Turned off in the settings, as it is at first.
+        controller.pause().stop()
+        val settings = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val option = settings.findViewById<Switch>(R.id.bluetooth_name)
+        assertTrue(option.isChecked)
+        option.performClick()
+        controller.restart().start().resume()
+        outputs(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP to "Słuchawki Ani")
+        assertTrue(icon.level > 0)
+        assertEquals(View.INVISIBLE, name.visibility)
+        assertEquals(View.VISIBLE, option.visibility)
+        settings.findViewById<Switch>(R.id.hide_status_bar).performClick()
+        assertEquals("only for our own row", View.GONE, option.visibility)
+    }
+
+    @Test fun theNameStaysOffTheCamera() {
+        fun place(cameraLeft: Int, cameraRight: Int) = besideCamera(120, 280, cameraLeft, cameraRight, gap = 6, enough = 56)
+        assertEquals("not in the way", 0 to 0, place(300, 320))
+        assertEquals("before the camera", 0 to 76, place(210, 230))
+        assertEquals("too little room before it", 76 to 0, place(170, 190))
+        assertEquals("only room before it", 0 to 126, place(160, 276))
     }
 
     @Test fun stopsWatchingInTheBackground() {

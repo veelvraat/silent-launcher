@@ -209,7 +209,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         if (appList?.let { (it.privateSpace == null) != (repository.privateSpace() == null) } == true) reload()
         // The settings screen may have changed it.
         window.hideStatusBar(homeScreen.config.hideStatusBar)
-        statusRow.start(homeScreen.config.hideStatusBar)
+        statusRow.start(homeScreen.config.hideStatusBar, homeScreen.config.bluetoothName)
         if (homeScreen.config.themedIcons != themedIcons) reload()
         registerAllAppsAction(this)
         home.post(::applyDrawerIconSize)
