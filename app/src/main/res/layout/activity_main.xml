@@ -2,13 +2,18 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/main" android:layout_width="match_parent" android:layout_height="match_parent">
 
-    <FrameLayout android:id="@+id/home" android:layout_width="match_parent" android:layout_height="match_parent">
+    <FrameLayout android:id="@+id/home" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:clipToPadding="false">
 
         <io.github.veelvraat.silentlauncher.Workspace android:id="@+id/workspace"
             android:layout_width="match_parent" android:layout_height="match_parent"
             android:layout_marginBottom="24dp">
             <include layout="@layout/page_notifications" />
         </io.github.veelvraat.silentlauncher.Workspace>
+
+        <!-- Instead of the system's status bar, when that is hidden. -->
+        <io.github.veelvraat.silentlauncher.StatusRow android:id="@+id/status_row"
+            android:layout_width="match_parent" android:layout_height="28dp" android:visibility="gone" />
 
         <!-- Not clickable itself, so that swipes on it reach the pages. -->
         <LinearLayout android:id="@+id/welcome" android:layout_width="match_parent" android:layout_height="wrap_content"

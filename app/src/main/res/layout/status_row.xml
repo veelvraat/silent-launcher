@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <io.github.veelvraat.silentlauncher.StatusIcon android:id="@+id/status_wifi"
+        android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="8dp" />
+    <io.github.veelvraat.silentlauncher.StatusIcon android:id="@+id/status_mobile"
+        android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="8dp" />
+    <io.github.veelvraat.silentlauncher.StatusIcon android:id="@+id/status_bluetooth"
+        android:layout_width="18dp" android:layout_height="18dp" />
+    <Space android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+    <io.github.veelvraat.silentlauncher.StatusIcon android:id="@+id/status_battery"
+        android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="8dp" />
+    <!-- Without AM or PM, as in the status bar. -->
+    <TextClock android:id="@+id/status_time" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:format12Hour="h:mm" android:includeFontPadding="false"
+        android:shadowColor="#B0000000" android:shadowDy="1" android:shadowRadius="4"
+        android:textColor="@color/text" android:textSize="15sp" />
+</merge>
