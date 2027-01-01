@@ -12,6 +12,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -50,7 +54,13 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val density = resources.displayMetrics.density
     private val networkType: TextView
+    private val bluetoothName: TextView
+    private val audio = context.getSystemService(AudioManager::class.java)
     private var phone: PhoneWatcher? = null
+    private var showsBluetoothName = false
+
+    /** The one away from the corners, in this view; empty without one. */
+    private var camera = Rect()
     private var started = false
     private var cutoutTop = 0
 
@@ -65,6 +75,8 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         bluetooth = findViewById(R.id.status_bluetooth)
         battery = findViewById(R.id.status_battery)
         networkType = findViewById(R.id.status_network_type)
+        bluetoothName = findViewById(R.id.status_bluetooth_name)
+        bluetoothName.isSelected = true // Only then a name that is too long moves.
         wifi.kind = StatusIcon.Kind.WIFI
         mobile.kind = StatusIcon.Kind.MOBILE
         bluetooth.kind = StatusIcon.Kind.BLUETOOTH
@@ -89,13 +101,19 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         }
     }
 
+    private val audioCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<AudioDeviceInfo>) = refresh()
+        override fun onAudioDevicesRemoved(removed: Array<AudioDeviceInfo>) = refresh()
+    }
+
     /** Android does not announce a change of mobile data in any other way without a permission. */
     private val mobileDataObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = refresh()
     }
 
     /** Watches the state only while the launcher is on the screen. */
-    fun start(show: Boolean) {
+    fun start(show: Boolean, bluetoothName: Boolean) {
+        showsBluetoothName = bluetoothName
         visibility = if (show) VISIBLE else GONE
         place()
         if (!show || started) return
@@ -115,6 +133,7 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         }
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
         connectivity.registerNetworkCallback(request, wifiCallback, Handler(Looper.getMainLooper()))
+        audio.registerAudioDeviceCallback(audioCallback, Handler(Looper.getMainLooper()))
         // Before Android 12, the type of the network would need a permission that the user has to allow.
         if (Build.VERSION.SDK_INT >= 31) phone = telephony()?.let { PhoneWatcher(it, ::refresh) }
         refresh()
@@ -124,6 +143,7 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         if (!started) return
         started = false
         context.unregisterReceiver(receiver)
+        audio.unregisterAudioDeviceCallback(audioCallback)
         context.contentResolver.unregisterContentObserver(mobileDataObserver)
         connectivity.unregisterNetworkCallback(wifiCallback)
         wifiNetwork = null
@@ -139,8 +159,19 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         val type = if (Build.VERSION.SDK_INT >= 31) phone?.networkName.orEmpty() else ""
         networkType.text = type
         networkType.visibility = if (mobile.visibility == VISIBLE && type.isNotEmpty()) VISIBLE else GONE
-        bluetooth.show(bluetoothOn(), LEVELS, R.string.status_bluetooth)
+        val headphones = bluetoothAudio()
+        bluetooth.show(bluetoothOn(), if (headphones.isEmpty()) 0 else LEVELS, R.string.status_bluetooth)
+        // A device without a name has the name of the phone here.
+        val names = if (!showsBluetoothName) "" else headphones.map { it.productName.toString().trim() }.filter { it.isNotEmpty() && it != Build.MODEL }
+            .distinct().joinToString()
+        // Setting the same text again would start the movement again.
+        if (bluetoothName.text.toString() != names) bluetoothName.text = names
+        bluetoothName.visibility = if (bluetooth.visibility == VISIBLE && names.isNotEmpty()) VISIBLE else INVISIBLE
     }
+
+    /** Headphones, speakers and cars. Other devices would need a permission that the user has to allow. */
+    private fun bluetoothAudio() =
+        audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.type in BLUETOOTH_AUDIO }
 
     private fun StatusIcon.show(on: Boolean, level: Int, name: Int) {
         visibility = if (on) VISIBLE else GONE
@@ -199,19 +230,38 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         var left = side
         var right = side
         cutoutTop = 0
+        camera = Rect()
         if (Build.VERSION.SDK_INT >= 28) insets.displayCutout?.let { cutout ->
             cutoutTop = cutout.safeInsetTop
             // A camera in the corner takes the place of the icons; in the middle it does not touch them.
             val width = resources.displayMetrics.widthPixels
             val room = ICONS_DP * density
-            for (camera in cutout.boundingRects.filter { it.top < cutoutTop }) {
-                if (camera.left < room) left = maxOf(left, camera.right)
-                else if (camera.right > width - room) right = maxOf(right, width - camera.left)
+            for (hole in cutout.boundingRects.filter { it.top < cutoutTop }) {
+                if (hole.left < room) left = maxOf(left, hole.right)
+                else if (hole.right > width - room) right = maxOf(right, width - hole.left)
+                else camera = hole
             }
         }
         setPadding(left, 0, right, 0)
         place()
         return super.onApplyWindowInsets(insets)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        keepNameOffCamera()
+    }
+
+    private fun keepNameOffCamera() {
+        val name = bluetoothName
+        val (left, right) =
+            if (camera.isEmpty) 0 to 0
+            else besideCamera(
+                name.left, name.right, camera.left, camera.right, (GAP_DP * density).toInt(), (NAME_DP * density).toInt(),
+            )
+        if (name.paddingLeft == left && name.paddingRight == right) return
+        // During a layout, a change of the padding would be lost.
+        post { name.setPadding(left, 0, right, 0) }
     }
 
     /** The screen is already padded below the camera, so only what is missing there is taken from the pages. */
@@ -242,7 +292,26 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         const val SIDE_DP = 20
         const val ICONS_DP = 130
         const val WELCOME_DP = 16
+        const val GAP_DP = 6
+        const val NAME_DP = 56
+
+        // The last three are from newer versions of Android, and older ones never return them.
+        val BLUETOOTH_AUDIO = setOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_HEARING_AID,
+            AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER,
+        )
     }
+}
+
+/**
+ * What to leave empty on the left and right of a text, so that it is not under the camera. It stays before the camera when
+ * there is [enough] room, and otherwise takes the wider place.
+ */
+fun besideCamera(left: Int, right: Int, cameraLeft: Int, cameraRight: Int, gap: Int, enough: Int): Pair<Int, Int> {
+    if (cameraRight + gap <= left || cameraLeft - gap >= right) return 0 to 0
+    val before = cameraLeft - gap - left
+    val after = right - cameraRight - gap
+    return if (before >= enough || before >= after) 0 to right - cameraLeft + gap else cameraRight + gap - left to 0
 }
 
 /** The signal and the type of the mobile network, as Android announces them. */
@@ -296,7 +365,7 @@ fun networkName(type: Int, override: Int): String = when {
     }
 }
 
-/** One icon, drawn for its state: signal from 0 to 4, or the battery in percent. */
+/** One icon, drawn for its state: signal from 0 to 4 (for Bluetooth, 0 is not connected), or the battery in percent. */
 class StatusIcon(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     enum class Kind { WIFI, MOBILE, BLUETOOTH, BATTERY }
 
@@ -345,7 +414,7 @@ class StatusIcon(context: Context, attrs: AttributeSet?) : View(context, attrs) 
                 canvas.drawRoundRect(left, 21 - bar * 4.5f, left + 3.6f, 21f, 1f, 1f, paint)
             }
             Kind.BLUETOOTH -> {
-                part(0, filled = false)
+                part(1, filled = false)
                 canvas.drawPath(BLUETOOTH, paint)
             }
             Kind.BATTERY -> {

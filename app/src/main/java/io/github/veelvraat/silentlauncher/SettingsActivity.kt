@@ -128,9 +128,23 @@ class SettingsActivity : Activity() {
         findViewById<Switch>(R.id.hide_status_bar).apply {
             setOnCheckedChangeListener(null)
             isChecked = config.hideStatusBar
-            setOnCheckedChangeListener { _, checked -> save(config.copy(hideStatusBar = checked)) }
+            setOnCheckedChangeListener { _, checked ->
+                save(config.copy(hideStatusBar = checked))
+                showBluetoothName()
+            }
         }
+        findViewById<Switch>(R.id.bluetooth_name).apply {
+            setOnCheckedChangeListener(null)
+            isChecked = config.bluetoothName
+            setOnCheckedChangeListener { _, checked -> save(config.copy(bluetoothName = checked)) }
+        }
+        showBluetoothName()
         enableGrid()
+    }
+
+    /** It is a part of the row that is there only without the status bar. */
+    private fun showBluetoothName() {
+        findViewById<View>(R.id.bluetooth_name).visibility = if (config.hideStatusBar) View.VISIBLE else View.GONE
     }
 
     /** A new grid can move items, so it cannot be changed while the layout is locked. */

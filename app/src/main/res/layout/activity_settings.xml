@@ -46,6 +46,7 @@
 
         <TextView style="@style/SettingHeader" android:text="@string/system" />
         <Switch android:id="@+id/hide_status_bar" style="@style/SettingRow" android:text="@string/hide_status_bar" />
+        <Switch android:id="@+id/bluetooth_name" style="@style/SettingRow" android:text="@string/bluetooth_name" />
         <TextView android:id="@+id/change_launcher" style="@style/SettingAction" android:text="@string/change_launcher" />
         <TextView android:id="@+id/version" style="@style/SettingRow" android:textIsSelectable="true" />
         <TextView android:id="@+id/whats_new" style="@style/SettingAction" android:text="@string/whats_new" />

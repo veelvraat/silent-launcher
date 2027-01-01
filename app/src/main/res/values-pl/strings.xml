@@ -120,6 +120,7 @@
     <string name="import_failed">To nie jest prawidłowy plik ustawień</string>
     <string name="system">System</string>
     <string name="hide_status_bar">Ukryj pasek statusu</string>
+    <string name="bluetooth_name">Pokaż nazwę połączonych słuchawek lub głośników Bluetooth</string>
     <string name="welcome">Witaj</string>
     <string name="welcome_up">Przeciągnij w górę: wszystkie aplikacje</string>
     <string name="welcome_right">Przeciągnij w prawo: Twoje powiadomienia</string>
