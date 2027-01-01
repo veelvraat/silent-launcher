@@ -57,6 +57,7 @@ class MainActivity : Activity(), HomeScreen.Host {
     private lateinit var search: EditText
     private lateinit var list: RecyclerView
     private lateinit var switcher: AppSwitcher
+    private lateinit var statusRow: StatusRow
 
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor()
@@ -135,6 +136,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         recentApps = RecentApps(this)
         shortcuts = Shortcuts(this)
         home = findViewById(R.id.home)
+        statusRow = findViewById(R.id.status_row)
         drawer = findViewById(R.id.drawer)
         search = findViewById(R.id.search)
         list = findViewById(R.id.list)
@@ -207,9 +209,15 @@ class MainActivity : Activity(), HomeScreen.Host {
         if (appList?.let { (it.privateSpace == null) != (repository.privateSpace() == null) } == true) reload()
         // The settings screen may have changed it.
         window.hideStatusBar(homeScreen.config.hideStatusBar)
+        statusRow.start(homeScreen.config.hideStatusBar)
         if (homeScreen.config.themedIcons != themedIcons) reload()
         registerAllAppsAction(this)
         home.post(::applyDrawerIconSize)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) statusRow.refresh()
     }
 
     /** The system does not always recreate the activity for a new size, but the layout depends on it. */
@@ -239,6 +247,7 @@ class MainActivity : Activity(), HomeScreen.Host {
         gestureHandler = null
         appMenu?.dismiss()
         homeScreen.onStop()
+        statusRow.stop()
         switcher.close()
         keys.reset()
         // Coming back from an app shows the home screen, not the drawer.

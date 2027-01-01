@@ -2,7 +2,6 @@
 <resources>
     <!-- Clear these lines after an official release. The settings hide What's new when the list is empty. -->
     <string-array name="whats_new">
-        <item>With a keyboard, Start opens the app list and the search box is ready to type in. Alt+Tab switches between your last apps, and Start+Tab opens the system screen of open apps. On some tablets, allow keyboard access in the settings first.</item>
-        <item>Icons in the app list follow the size of the icons on the home screen, including after the layout of this screen changes.</item>
+        <item>When the status bar is hidden, the home screen shows its own row: Wi-Fi, mobile data and Bluetooth when they are on, the battery and the time.</item>
     </string-array>
 </resources>

@@ -9,6 +9,15 @@
     <!-- To show the private space of Android 15 and newer, when this is the default launcher. Granted without asking. -->
     <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
 
+    <!-- For the icons shown instead of a hidden status bar. Granted without asking, and none of them gives internet access. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+
+    <!-- Otherwise Google Play would hide the app on devices without them. -->
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+
     <!-- Enough to list launchable apps; QUERY_ALL_PACKAGES would need Google Play approval. -->
     <queries>
         <intent>

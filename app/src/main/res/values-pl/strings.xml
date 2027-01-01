@@ -130,4 +130,9 @@
     <string name="guide">Jak to działa</string>
     <string name="close">Zamknij</string>
     <string name="guide_url">https://veelvraat.github.io/silent-launcher/pl/</string>
+    <string name="status_wifi">Wi-Fi włączone</string>
+    <string name="status_mobile">Dane komórkowe włączone</string>
+    <string name="status_bluetooth">Bluetooth włączony</string>
+    <string name="status_battery">Bateria %1$d%%</string>
+    <string name="status_charging">Bateria %1$d%%, ładuje się</string>
 </resources>
