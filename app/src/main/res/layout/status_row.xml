@@ -4,6 +4,12 @@
         android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="8dp" />
     <io.github.veelvraat.silentlauncher.StatusIcon android:id="@+id/status_mobile"
         android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="8dp" />
+    <!-- Closer to the signal that it belongs to. -->
+    <TextView android:id="@+id/status_network_type" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:layout_marginStart="-4dp" android:layout_marginEnd="8dp"
+        android:includeFontPadding="false" android:shadowColor="#B0000000" android:shadowDy="1"
+        android:shadowRadius="4" android:textColor="@color/text" android:textSize="12sp" android:textStyle="bold"
+        android:visibility="gone" />
     <io.github.veelvraat.silentlauncher.StatusIcon android:id="@+id/status_bluetooth"
         android:layout_width="18dp" android:layout_height="18dp" />
     <Space android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
