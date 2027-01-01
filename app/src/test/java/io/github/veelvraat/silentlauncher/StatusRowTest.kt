@@ -4,13 +4,18 @@ import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
+import android.os.Build
 import android.provider.Settings
+import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 import org.robolectric.Shadows.shadowOf
 
 class StatusRowTest : LauncherTest() {
@@ -71,6 +76,39 @@ class StatusRowTest : LauncherTest() {
         context.contentResolver.notifyChange(Settings.Global.getUriFor("mobile_data"), null)
         idle()
         assertEquals(listOf(true, true, true), connections)
+    }
+
+    @Test fun tellsTheTypeOfTheMobileNetwork() {
+        fun name(type: Int, override: Int = 0) = networkName(type, override)
+        assertEquals("5G", name(TelephonyManager.NETWORK_TYPE_NR))
+        assertEquals("5G", name(TelephonyManager.NETWORK_TYPE_LTE, TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA))
+        assertEquals("LTE", name(TelephonyManager.NETWORK_TYPE_LTE, TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_CA))
+        assertEquals("3G", name(TelephonyManager.NETWORK_TYPE_HSPAP))
+        assertEquals("2G", name(TelephonyManager.NETWORK_TYPE_EDGE))
+        assertEquals("", name(TelephonyManager.NETWORK_TYPE_UNKNOWN))
+
+        hideStatusBar()
+        connect(true)
+        start()
+        val label = activity.findViewById<TextView>(R.id.status_network_type)
+        assertEquals("not known yet", View.GONE, label.visibility)
+        if (Build.VERSION.SDK_INT < 31) return
+        fun network(type: Int, override: Int) {
+            val info = mock(TelephonyDisplayInfo::class.java)
+            `when`(info.networkType).thenReturn(type)
+            `when`(info.overrideNetworkType).thenReturn(override)
+            shadowOf(context.getSystemService(TelephonyManager::class.java)).setTelephonyDisplayInfo(info)
+            idle()
+        }
+        network(TelephonyManager.NETWORK_TYPE_LTE, 0)
+        assertEquals("LTE", label.text.toString())
+        assertEquals(View.VISIBLE, label.visibility)
+        network(TelephonyManager.NETWORK_TYPE_LTE, TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA)
+        assertEquals("5G", label.text.toString())
+        screenshot("status-row-5g")
+        connect(false)
+        activity.onWindowFocusChanged(true)
+        assertEquals("only with mobile data on", View.GONE, label.visibility)
     }
 
     @Test fun stopsWatchingInTheBackground() {

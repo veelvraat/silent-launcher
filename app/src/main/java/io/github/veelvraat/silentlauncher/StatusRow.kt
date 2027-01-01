@@ -22,15 +22,21 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.telephony.SignalStrength
 import android.telephony.SubscriptionManager
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
 import android.util.AttributeSet
+import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.annotation.RequiresApi
 
 /**
  * Stands in for the hidden status bar: the connections that are on, the battery and the time.
@@ -43,6 +49,8 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
     private val battery: StatusIcon
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val density = resources.displayMetrics.density
+    private val networkType: TextView
+    private var phone: PhoneWatcher? = null
     private var started = false
     private var cutoutTop = 0
 
@@ -56,6 +64,7 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         mobile = findViewById(R.id.status_mobile)
         bluetooth = findViewById(R.id.status_bluetooth)
         battery = findViewById(R.id.status_battery)
+        networkType = findViewById(R.id.status_network_type)
         wifi.kind = StatusIcon.Kind.WIFI
         mobile.kind = StatusIcon.Kind.MOBILE
         bluetooth.kind = StatusIcon.Kind.BLUETOOTH
@@ -92,7 +101,7 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         if (!show || started) return
         started = true
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
-            addAction(Intent.ACTION_TIME_TICK) // For the signal, which needs no faster updates.
+            addAction(Intent.ACTION_TIME_TICK) // For the signal, where nothing else announces it.
             addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
             addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
@@ -106,6 +115,8 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         }
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
         connectivity.registerNetworkCallback(request, wifiCallback, Handler(Looper.getMainLooper()))
+        // Before Android 12, the type of the network would need a permission that the user has to allow.
+        if (Build.VERSION.SDK_INT >= 31) phone = telephony()?.let { PhoneWatcher(it, ::refresh) }
         refresh()
     }
 
@@ -116,6 +127,8 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         context.contentResolver.unregisterContentObserver(mobileDataObserver)
         connectivity.unregisterNetworkCallback(wifiCallback)
         wifiNetwork = null
+        if (Build.VERSION.SDK_INT >= 31) phone?.stop()
+        phone = null
     }
 
     /** Also after the quick settings close, because Android does not announce every change. */
@@ -123,6 +136,9 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         if (!started) return
         wifi.show(wifiOn(), wifiLevel(), R.string.status_wifi)
         mobile.show(mobileDataOn(), mobileLevel(), R.string.status_mobile)
+        val type = if (Build.VERSION.SDK_INT >= 31) phone?.networkName.orEmpty() else ""
+        networkType.text = type
+        networkType.visibility = if (mobile.visibility == VISIBLE && type.isNotEmpty()) VISIBLE else GONE
         bluetooth.show(bluetoothOn(), LEVELS, R.string.status_bluetooth)
     }
 
@@ -224,8 +240,59 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         const val LEVELS = 4
         const val HEIGHT_DP = 28
         const val SIDE_DP = 20
-        const val ICONS_DP = 120
+        const val ICONS_DP = 130
         const val WELCOME_DP = 16
+    }
+}
+
+/** The signal and the type of the mobile network, as Android announces them. */
+@RequiresApi(31)
+private class PhoneWatcher(private val telephony: TelephonyManager, private val changed: () -> Unit) {
+    var networkName = ""
+        private set
+
+    private val callback =
+        object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener, TelephonyCallback.SignalStrengthsListener {
+            override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
+                networkName = networkName(info.networkType, info.overrideNetworkType)
+                changed()
+            }
+
+            override fun onSignalStrengthsChanged(signal: SignalStrength) = changed()
+        }
+
+    init {
+        val main = Handler(Looper.getMainLooper())
+        try {
+            telephony.registerTelephonyCallback(main::post, callback)
+        } catch (e: RuntimeException) { // A device without a phone.
+            Log.w("SilentLauncher", "Cannot watch the mobile network", e)
+        }
+    }
+
+    fun stop() = try {
+        telephony.unregisterTelephonyCallback(callback)
+    } catch (e: RuntimeException) {
+        Log.w("SilentLauncher", "Cannot stop watching the mobile network", e)
+    }
+}
+
+/** Most 5G phones are on LTE with 5G added; Android then tells the 5G only in [override]. */
+@Suppress("DEPRECATION")
+fun networkName(type: Int, override: Int): String = when {
+    override == TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA ||
+        override == TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA_MMWAVE ||
+        override == TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED -> "5G"
+    else -> when (type) {
+        TelephonyManager.NETWORK_TYPE_NR -> "5G"
+        TelephonyManager.NETWORK_TYPE_LTE -> "LTE"
+        TelephonyManager.NETWORK_TYPE_UMTS, TelephonyManager.NETWORK_TYPE_HSDPA, TelephonyManager.NETWORK_TYPE_HSUPA,
+        TelephonyManager.NETWORK_TYPE_HSPA, TelephonyManager.NETWORK_TYPE_HSPAP, TelephonyManager.NETWORK_TYPE_TD_SCDMA,
+        TelephonyManager.NETWORK_TYPE_EVDO_0, TelephonyManager.NETWORK_TYPE_EVDO_A, TelephonyManager.NETWORK_TYPE_EVDO_B,
+        TelephonyManager.NETWORK_TYPE_EHRPD -> "3G"
+        TelephonyManager.NETWORK_TYPE_GPRS, TelephonyManager.NETWORK_TYPE_EDGE, TelephonyManager.NETWORK_TYPE_GSM,
+        TelephonyManager.NETWORK_TYPE_CDMA, TelephonyManager.NETWORK_TYPE_1xRTT, TelephonyManager.NETWORK_TYPE_IDEN -> "2G"
+        else -> ""
     }
 }
 
