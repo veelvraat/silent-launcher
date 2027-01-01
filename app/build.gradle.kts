@@ -11,7 +11,7 @@ val keystore = Properties().apply { if (keystoreFile.exists()) keystoreFile.inpu
 
 // The day (yymmdd) and the number of the release on that day, from 1 to 99.
 val releaseDate = 270101
-val releaseOfDay = 1
+val releaseOfDay = 2
 
 android {
     namespace = "io.github.veelvraat.silentlauncher"
@@ -20,7 +20,7 @@ android {
         applicationId = "io.github.veelvraat.silentlauncher"
         minSdk = 26
         targetSdk = 36
-        // 27010101 for 0.1.270101.1, so a later day or number is always higher.
+        // 27010102 for 0.1.270101.2, so a later day or number is always higher.
         versionCode = releaseDate * 100 + releaseOfDay
         versionName = "0.1.$releaseDate.$releaseOfDay"
     }
