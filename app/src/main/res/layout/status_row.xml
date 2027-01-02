@@ -19,6 +19,8 @@
         android:requiresFadingEdge="horizontal" android:shadowColor="#B0000000" android:shadowDy="1"
         android:shadowRadius="4" android:singleLine="true" android:textColor="@color/text"
         android:textSize="12sp" android:visibility="invisible" />
+    <io.github.veelvraat.silentlauncher.MediaControls android:id="@+id/status_media"
+        android:layout_width="wrap_content" android:layout_height="match_parent" android:visibility="gone" />
     <io.github.veelvraat.silentlauncher.StatusIcon android:id="@+id/status_battery"
         android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="8dp" />
     <!-- Without AM or PM, as in the status bar. -->

@@ -55,6 +55,7 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
     private val density = resources.displayMetrics.density
     private val networkType: TextView
     private val bluetoothName: TextView
+    private val media: MediaControls
     private val audio = context.getSystemService(AudioManager::class.java)
     private var phone: PhoneWatcher? = null
     private var showsBluetoothName = false
@@ -76,6 +77,7 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
         battery = findViewById(R.id.status_battery)
         networkType = findViewById(R.id.status_network_type)
         bluetoothName = findViewById(R.id.status_bluetooth_name)
+        media = findViewById(R.id.status_media)
         bluetoothName.isSelected = true // Only then a name that is too long moves.
         wifi.kind = StatusIcon.Kind.WIFI
         mobile.kind = StatusIcon.Kind.MOBILE
@@ -112,12 +114,13 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
     }
 
     /** Watches the state only while the launcher is on the screen. */
-    fun start(show: Boolean, bluetoothName: Boolean) {
+    fun start(show: Boolean, bluetoothName: Boolean, mediaControls: Boolean) {
         showsBluetoothName = bluetoothName
         visibility = if (show) VISIBLE else GONE
         place()
         if (!show || started) return
         started = true
+        if (mediaControls) media.start()
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
             addAction(Intent.ACTION_TIME_TICK) // For the signal, where nothing else announces it.
             addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
@@ -142,6 +145,7 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
     fun stop() {
         if (!started) return
         started = false
+        media.stop()
         context.unregisterReceiver(receiver)
         audio.unregisterAudioDeviceCallback(audioCallback)
         context.contentResolver.unregisterContentObserver(mobileDataObserver)
@@ -249,6 +253,7 @@ class StatusRow(context: Context, attrs: AttributeSet?) : LinearLayout(context, 
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        media.placeBy(battery.left, camera.left, camera.right, (GAP_DP * density).toInt())
         keepNameOffCamera()
     }
 
@@ -365,11 +370,18 @@ fun networkName(type: Int, override: Int): String = when {
     }
 }
 
-/** One icon, drawn for its state: signal from 0 to 4 (for Bluetooth, 0 is not connected), or the battery in percent. */
+/** One icon, also of a button, drawn for its state: signal from 0 to 4 (for Bluetooth, 0 is not connected), or the battery in percent. */
 class StatusIcon(context: Context, attrs: AttributeSet?) : View(context, attrs) {
-    enum class Kind { WIFI, MOBILE, BLUETOOTH, BATTERY }
+    enum class Kind { WIFI, MOBILE, BLUETOOTH, BATTERY, PREVIOUS, PLAY, PAUSE, NEXT }
 
     var kind = Kind.WIFI
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    /** A button can be bigger than its icon. */
+    var maxSize = Int.MAX_VALUE
     var level = 0
         set(value) {
             field = value
@@ -395,9 +407,13 @@ class StatusIcon(context: Context, attrs: AttributeSet?) : View(context, attrs) 
 
     /** All icons are drawn on a field of 24 by 24. */
     override fun onDraw(canvas: Canvas) {
-        val scale = minOf(width, height) / 24f
+        val scale = minOf(width, height, maxSize) / 24f
         canvas.translate((width - 24 * scale) / 2, (height - 24 * scale) / 2)
         canvas.scale(scale, scale)
+        fun button(shape: Path) {
+            part(0, filled = true)
+            canvas.drawPath(shape, paint)
+        }
         when (kind) {
             Kind.WIFI -> {
                 part(1, filled = true)
@@ -435,6 +451,14 @@ class StatusIcon(context: Context, attrs: AttributeSet?) : View(context, attrs) 
                     addShadow()
                 }
             }
+            Kind.PLAY -> button(PLAY)
+            Kind.PAUSE -> button(PAUSE)
+            Kind.NEXT -> button(NEXT)
+            Kind.PREVIOUS -> {
+                canvas.translate(24f, 0f)
+                canvas.scale(-1f, 1f)
+                button(NEXT)
+            }
         }
     }
 
@@ -451,6 +475,15 @@ class StatusIcon(context: Context, attrs: AttributeSet?) : View(context, attrs) 
         const val RED = 0xFFFF6B5E.toInt()
         val BLUETOOTH = Path().apply {
             moveTo(6.5f, 7f); lineTo(17f, 17f); lineTo(12f, 21.5f); lineTo(12f, 2.5f); lineTo(17f, 7f); lineTo(6.5f, 17f)
+        }
+        val PLAY = Path().apply { moveTo(6f, 3f); lineTo(20.5f, 12f); lineTo(6f, 21f); close() }
+        val PAUSE = Path().apply {
+            addRoundRect(5f, 3.5f, 10f, 20.5f, 1f, 1f, Path.Direction.CW)
+            addRoundRect(14f, 3.5f, 19f, 20.5f, 1f, 1f, Path.Direction.CW)
+        }
+        val NEXT = Path().apply {
+            moveTo(4f, 4.5f); lineTo(16f, 12f); lineTo(4f, 19.5f); close()
+            addRoundRect(17f, 4.5f, 20f, 19.5f, 1f, 1f, Path.Direction.CW)
         }
         val BOLT = Path().apply {
             moveTo(12f, 5f); lineTo(7f, 13f); lineTo(10.4f, 13f); lineTo(9.6f, 19f); lineTo(14.6f, 11f); lineTo(11.2f, 11f); close()

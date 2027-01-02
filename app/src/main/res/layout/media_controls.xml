@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As high as the row, to be easier to hit. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:id="@+id/media_app" android:layout_width="40dp" android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless" android:paddingHorizontal="9dp"
+        android:visibility="gone" />
+    <io.github.veelvraat.silentlauncher.StatusIcon android:id="@+id/media_previous"
+        android:layout_width="40dp" android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/media_previous" android:visibility="gone" />
+    <io.github.veelvraat.silentlauncher.StatusIcon android:id="@+id/media_play"
+        android:layout_width="40dp" android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless" />
+    <io.github.veelvraat.silentlauncher.StatusIcon android:id="@+id/media_next"
+        android:layout_width="40dp" android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/media_next" />
+</merge>

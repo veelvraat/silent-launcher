@@ -2,6 +2,6 @@
 <resources>
     <!-- Wyczyść te linie po oficjalnym wydaniu. Ustawienia ukrywają Co nowego, gdy lista jest pusta. -->
     <string-array name="whats_new">
-        <item>Gdy pasek statusu jest ukryty, ekran główny pokazuje własny: Wi-Fi, dane komórkowe (od Androida 12 także 5G, LTE lub 3G) i Bluetooth, jeśli są włączone, oraz baterię i godzinę. W ustawieniach możesz tam włączyć też nazwę połączonych słuchawek lub głośników Bluetooth.</item>
+        <item>Gdy pasek statusu jest ukryty, własny pasek może pokazywać przyciski odtwarzania: odtwarzaj lub wstrzymaj i następny. Na szerokim ekranie są też poprzedni i otwarcie odtwarzacza. Włączysz je w ustawieniach.</item>
     </string-array>
 </resources>

@@ -75,6 +75,8 @@ data class LauncherConfig(
     val hideStatusBar: Boolean = false,
     /** The name of connected Bluetooth headphones, in the row shown instead of the status bar. */
     val bluetoothName: Boolean = false,
+    /** Buttons for what is playing, in the same row. */
+    val mediaControls: Boolean = false,
     /** Swiping down on the home screen opens the system notifications. */
     val swipeDown: Boolean = true,
     /** Notifications show their whole text and buttons without a tap. */

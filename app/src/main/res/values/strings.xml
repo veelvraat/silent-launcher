@@ -116,6 +116,13 @@
     <string name="system">System</string>
     <string name="hide_status_bar">Hide the status bar</string>
     <string name="bluetooth_name">Show the name of connected Bluetooth headphones or speakers</string>
+    <string name="media_controls">Show playback buttons at the top (needs notification access)</string>
+    <string name="media_access_needed">Allow notification access, so that the launcher can see what is playing</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_next">Next</string>
+    <string name="media_previous">Previous</string>
+    <string name="media_open">Open %1$s</string>
     <string name="welcome">Welcome</string>
     <string name="welcome_up">Swipe up: all apps</string>
     <string name="welcome_right">Swipe right: your notifications</string>

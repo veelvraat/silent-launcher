@@ -177,15 +177,6 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
         send(action.intent, extra)
     }
 
-    /** Since Android 14 the sender has to agree that the other app opens a screen. */
-    @Suppress("DEPRECATION")
-    private fun allowActivityStart(): Bundle? {
-        if (Build.VERSION.SDK_INT < 34) return null
-        val mode = if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
-        else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-        return ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
-    }
-
     private fun showOptions(row: Row) {
         val app = row.entry.app
         val important = home.config.ruleFor(app)?.important == true
@@ -357,4 +348,13 @@ class NotificationsPage(private val activity: Activity, private val home: HomeSc
         /** Of an expanded notification; the rest is in the app. */
         const val MAX_LINES = 12
     }
+}
+
+/** Since Android 14 the sender has to agree that the other app opens a screen. */
+@Suppress("DEPRECATION")
+fun allowActivityStart(): Bundle? {
+    if (Build.VERSION.SDK_INT < 34) return null
+    val mode = if (Build.VERSION.SDK_INT >= 36) ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+    else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+    return ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
 }
