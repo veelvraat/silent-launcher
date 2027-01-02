@@ -47,7 +47,7 @@ Home screens:
   default, and it waits while the layout is locked.
 - The settings lock the layout, change the grid, icon labels and icon size, hide the status bar
   (the home screen then shows the time, the battery, and Wi-Fi, mobile data and Bluetooth when they are on, with 5G, LTE or 3G on Android 12 and newer, and, if
-  turned on, the name of connected Bluetooth headphones or speakers),
+  turned on, the name of connected Bluetooth headphones or speakers and playback buttons, which need notification access),
   show icons in the colors of the wallpaper (Android 13 and newer; apps without such an icon keep their own),
   and export or import everything as JSON. The launcher's app info screen has a link to them, too.
   The settings show the version number, to give when reporting a problem.

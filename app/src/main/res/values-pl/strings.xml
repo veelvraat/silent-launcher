@@ -117,6 +117,13 @@
     <string name="system">System</string>
     <string name="hide_status_bar">Ukryj pasek statusu</string>
     <string name="bluetooth_name">Pokaż nazwę połączonych słuchawek lub głośników Bluetooth</string>
+    <string name="media_controls">Pokaż przyciski odtwarzania na górze (wymaga dostępu do powiadomień)</string>
+    <string name="media_access_needed">Zezwól na dostęp do powiadomień, aby launcher widział, co jest odtwarzane</string>
+    <string name="media_play">Odtwarzaj</string>
+    <string name="media_pause">Wstrzymaj</string>
+    <string name="media_next">Następny</string>
+    <string name="media_previous">Poprzedni</string>
+    <string name="media_open">Otwórz: %1$s</string>
     <string name="welcome">Witaj</string>
     <string name="welcome_up">Przeciągnij w górę: wszystkie aplikacje</string>
     <string name="welcome_right">Przeciągnij w prawo: Twoje powiadomienia</string>

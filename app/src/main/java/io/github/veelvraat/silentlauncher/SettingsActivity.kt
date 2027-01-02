@@ -129,7 +129,7 @@ class SettingsActivity : Activity() {
             isChecked = config.hideStatusBar
             setOnCheckedChangeListener { _, checked ->
                 save(config.copy(hideStatusBar = checked))
-                showBluetoothName()
+                showRowOptions()
             }
         }
         findViewById<Switch>(R.id.bluetooth_name).apply {
@@ -137,13 +137,27 @@ class SettingsActivity : Activity() {
             isChecked = config.bluetoothName
             setOnCheckedChangeListener { _, checked -> save(config.copy(bluetoothName = checked)) }
         }
-        showBluetoothName()
+        findViewById<Switch>(R.id.media_controls).apply {
+            setOnCheckedChangeListener(null)
+            isChecked = config.mediaControls
+            setOnCheckedChangeListener { _, checked ->
+                save(config.copy(mediaControls = checked))
+                // Android tells what is playing only together with the notifications.
+                if (checked && !NotificationListener.isAllowed(this@SettingsActivity)) {
+                    toast(R.string.media_access_needed)
+                    openNotificationAccess()
+                }
+            }
+        }
+        showRowOptions()
         enableGrid()
     }
 
-    /** It is a part of the row that is there only without the status bar. */
-    private fun showBluetoothName() {
-        findViewById<View>(R.id.bluetooth_name).visibility = if (config.hideStatusBar) View.VISIBLE else View.GONE
+    /** They are about the row that is there only without the status bar. */
+    private fun showRowOptions() {
+        for (option in listOf(R.id.bluetooth_name, R.id.media_controls)) {
+            findViewById<View>(option).visibility = if (config.hideStatusBar) View.VISIBLE else View.GONE
+        }
     }
 
     /** A new grid can move items, so it cannot be changed while the layout is locked. */

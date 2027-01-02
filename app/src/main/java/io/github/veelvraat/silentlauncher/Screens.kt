@@ -54,6 +54,7 @@ data class Layouts(
     val notificationRules: List<NotificationRule> = emptyList(),
     val hideStatusBar: Boolean = false,
     val bluetoothName: Boolean = false,
+    val mediaControls: Boolean = false,
     val swipeDown: Boolean = true,
     val expandNotifications: Boolean = false,
     val filters: List<NotificationFilter> = emptyList(),
@@ -78,7 +79,7 @@ data class Layouts(
             .copy(
                 newApps = newApps,
                 locked = locked, notificationRules = notificationRules, hideStatusBar = hideStatusBar,
-                bluetoothName = bluetoothName,
+                bluetoothName = bluetoothName, mediaControls = mediaControls,
                 swipeDown = swipeDown, expandNotifications = expandNotifications, filters = filters, hideTimes = hideTimes,
                 themedIcons = themedIcons, home = home,
             )
@@ -99,7 +100,7 @@ data class Layouts(
         val shared = copy(
             newApps = config.newApps,
             locked = config.locked, notificationRules = config.notificationRules, hideStatusBar = config.hideStatusBar,
-            bluetoothName = config.bluetoothName,
+            bluetoothName = config.bluetoothName, mediaControls = config.mediaControls,
             swipeDown = config.swipeDown, expandNotifications = config.expandNotifications, filters = config.filters, hideTimes = config.hideTimes,
             themedIcons = config.themedIcons, home = config.home,
         )
@@ -144,7 +145,7 @@ data class Layouts(
             newApps = false,
             locked = false, notificationRules = emptyList(), hideStatusBar = false, swipeDown = true, filters = emptyList(),
             hideTimes = emptyList(), expandNotifications = false,
-            themedIcons = false, bluetoothName = false,
+            themedIcons = false, bluetoothName = false, mediaControls = false,
             home = 0,
         )
         val layout = ScreenLayout(screen, own)
@@ -205,7 +206,8 @@ data class Layouts(
             "settings",
             JSONObject().put("locked", locked).put("newApps", newApps)
                 .put("hideStatusBar", hideStatusBar).put("swipeDown", swipeDown).put("home", home)
-                .put("expandNotifications", expandNotifications).put("bluetoothName", bluetoothName),
+                .put("expandNotifications", expandNotifications).put("bluetoothName", bluetoothName)
+                .put("mediaControls", mediaControls),
         )
         .put("layouts", JSONArray((if (withWidgetIds) this else withoutWidgetIds()).saved.map { (screen, config) ->
             config.toJson().apply {
@@ -248,6 +250,7 @@ data class Layouts(
                     NotificationRule(app, it.optString("label", app.name), it.getBoolean("important"))
                 }.distinctBy { it.app },
                 hideStatusBar = json.optJSONObject("settings")?.optBoolean("hideStatusBar") ?: false,
+                mediaControls = json.optJSONObject("settings")?.optBoolean("mediaControls") ?: false,
                 bluetoothName = json.optJSONObject("settings")?.optBoolean("bluetoothName") ?: false,
                 swipeDown = json.optJSONObject("settings")?.optBoolean("swipeDown", true) ?: true,
                 expandNotifications = json.optJSONObject("settings")?.optBoolean("expandNotifications") ?: false,
